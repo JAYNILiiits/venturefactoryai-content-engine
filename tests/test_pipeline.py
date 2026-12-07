@@ -38,12 +38,12 @@ GOOD_SCRIPT = {"title": "The growing list", "shots": [
     shot("payoff", "The stack shrinks to one card resting beside the glowing yellow line", "Start with one task your team already finds tiring.", 6, "Start with one task")]}
 BAD_SCRIPT = json.loads(json.dumps(GOOD_SCRIPT))
 BAD_SCRIPT["shots"][1]["voiceover"] = " ".join(["word"] * 30)
-GOOD_LI = {"post": "Ever notice how the to do list grows faster than the team?\n\nReporting, data entry and follow ups fill the day, and most of it follows a pattern. "
+GOOD_LI = {"title": "Your to do list grows faster than your team", "post": "Ever notice how the to do list grows faster than the team?\n\nReporting, data entry and follow ups fill the day, and most of it follows a pattern. "
            "That is where AI can help. It can take care of the repetitive parts so people have more room for decisions and conversations.\n\n"
            "A practical place to start: pick one task your team already finds tiring and map how it really gets done today.",
            "hashtags": ["#BusinessTransformation", "#AI"]}
 BAD_LI = dict(GOOD_LI, post=GOOD_LI["post"].replace("That is where", "— unlock the power: that is where"))
-COPY = {"copy_instagram": {"caption": "The list keeps growing. AI can help with the repetitive parts.", "hashtags": ["#BusinessTransformation", "#AI", "#Productivity"]},
+COPY = {"copy_instagram": {"title": "Hand off the repeat work", "caption": "The list keeps growing. AI can help with the repetitive parts.", "hashtags": ["#BusinessTransformation", "#AI", "#Productivity"]},
         "copy_youtube": {"title": "Your task list keeps growing. Here is one way to start", "description": "AI can help with repetitive tasks. Start with one.\nLearn more: <link>", "tags": ["ai", "business"]}}
 
 
@@ -168,6 +168,18 @@ class Tests(unittest.TestCase):
         self.assertTrue(q.spend(5))
         self.assertFalse(q.spend(1))
         research.STATE = Path(self.tmp) / "state"
+
+    def test_hashtag_pool_and_finalize(self):
+        from cengine import tags as TG
+        res = {"items": [{"source": "manual:linkedin", "title": "Agents save hours #AIAgents #smallbusiness", "text": "", "heat": 0.5}],
+               "tag_items": [{"title": "#openai", "score": 4000}, {"title": "#football", "score": 9000}]}
+        pool = TG.build_pool(res, "AI agents for small teams", BRAND)
+        tags = [p["tag"] for p in pool]
+        self.assertIn("#AIAgents", tags)
+        self.assertEqual(pool[0]["why"], "in the posts you pasted")
+        self.assertFalse(next(p for p in pool if p["tag"] == "#Football")["rel"])  # unrelated trend is never forced in
+        self.assertEqual(TG.finalize(["ai agents", "#AIAgents"], pool, 2, 3)[0], "#AIAgents")
+        self.assertEqual(len(TG.finalize([], pool, 2, 3)), 2)
 
     def test_manual_inputs(self):
         d = Path(self.tmp) / "inp"

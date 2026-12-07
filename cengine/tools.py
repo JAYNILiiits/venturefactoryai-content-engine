@@ -51,20 +51,64 @@ def ensure_ffmpeg():
 def have_pillow():
     try:
         import PIL  # noqa: F401
+        import numpy  # noqa: F401
         return True
     except ImportError:
         return False
 
 
+VOICE_DIR = HERE / "state" / "voice"
+VOICE_URLS = ["https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx",
+              "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"]
+
+
+def voice_ready():
+    try:
+        import kokoro_onnx  # noqa: F401
+    except ImportError:
+        return False
+    return all((VOICE_DIR / u.rsplit("/", 1)[1]).exists() for u in VOICE_URLS)
+
+
 def status():
-    return {"ffmpeg": bool(ensure_ffmpeg()), "pillow": have_pillow()}
+    return {"ffmpeg": bool(ensure_ffmpeg()), "pillow": have_pillow(), "voice": "natural" if voice_ready() else "system"}
+
+
+def install_voice(progress=None):
+    """Natural offline voice: kokoro-onnx (MIT, Apache-2.0 model), about 90 MB of model files. Only runs when the user presses the button."""
+    import urllib.request
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "kokoro-onnx"], capture_output=True, text=True)
+    if r.returncode != 0:
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "--break-system-packages", "kokoro-onnx"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return False, (r.stderr or "pip failed").strip().splitlines()[-1][:200]
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    for u in VOICE_URLS:
+        dst = VOICE_DIR / u.rsplit("/", 1)[1]
+        if dst.exists():
+            continue
+        try:
+            with urllib.request.urlopen(u, timeout=30) as resp, open(str(dst) + ".part", "wb") as f:
+                total, got = int(resp.headers.get("Content-Length") or 0), 0
+                while True:
+                    ch = resp.read(1 << 20)
+                    if not ch:
+                        break
+                    f.write(ch)
+                    got += len(ch)
+                    if progress and total:
+                        progress(f"Downloading voice {dst.name} {100 * got // total}%")
+            os.replace(str(dst) + ".part", dst)
+        except Exception as e:  # noqa: BLE001
+            return False, "Could not download the voice files from GitHub (" + str(e)[:100] + "). Check the internet connection and try again."
+    return True, "ready"
 
 
 def install():
     """pip install Pillow + a bundled ffmpeg. Returns (ok, message)."""
-    r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "pillow", "imageio-ffmpeg"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "pillow", "imageio-ffmpeg", "numpy"], capture_output=True, text=True)
     if r.returncode != 0 and "externally-managed" in (r.stderr or ""):
-        r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "--break-system-packages", "pillow", "imageio-ffmpeg"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "--break-system-packages", "pillow", "imageio-ffmpeg", "numpy"], capture_output=True, text=True)
     if r.returncode != 0:
         return False, (r.stderr or "pip failed").strip().splitlines()[-1][:200]
     import importlib

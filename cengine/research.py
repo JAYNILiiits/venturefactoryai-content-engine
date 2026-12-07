@@ -90,6 +90,16 @@ def src_mastodon(instance="mastodon.social", n=20):
     return out
 
 
+def src_mastodon_tags(instance="mastodon.social", n=20):
+    """Hashtags that are trending on Mastodon right now (open API). Feeds the hashtag pool only."""
+    out = []
+    for t in get_json(f"https://{instance}/api/v1/trends/tags?limit={n}", ttl=1800):
+        hist = t.get("history") or []
+        acc = sum(int(x.get("uses", 0)) for x in hist[:2])
+        out.append(dict(source="tagpool", title="#" + t.get("name", ""), text="", url=t.get("url", ""), score=acc))
+    return out
+
+
 def src_wikipedia(lang="en", n=40):
     skip = ("Main_Page", "Special:", "Wikipedia:", "Portal:", "Help:", "File:", "-")
     for back in (1, 2, 3):
@@ -327,6 +337,8 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
             go("hackernews", lambda: src_hackernews(q["queries"]))
         if "mastodon" in enabled:
             go("mastodon", lambda: src_mastodon(rc.get("mastodon_instance", "mastodon.social")))
+        if "mastodon" in enabled:
+            go("mastodon_tags", lambda: src_mastodon_tags(rc.get("mastodon_instance", "mastodon.social")))
         if "wikipedia" in enabled:
             go("wikipedia", lambda: src_wikipedia(rc.get("wiki_lang", "en")))
         if "google_trends" in enabled:
@@ -359,4 +371,6 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
             status[name] = st
             if got:
                 items.extend(got)
-    return {"queries": q, "status": status, "items": rank(items, idea_tokens, rc.get("top", 12))}
+    tag_items = [i for i in items if i["source"] == "tagpool"]
+    items = [i for i in items if i["source"] != "tagpool"]
+    return {"queries": q, "status": status, "items": rank(items, idea_tokens, rc.get("top", 12)), "tag_items": tag_items}

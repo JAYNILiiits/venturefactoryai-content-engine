@@ -34,5 +34,5 @@ Set-Location $dir
 Write-Host "Opening the dashboard in your browser. Choose a model there; nothing downloads until you press Download."
 Write-Host "`nInstalled in $dir"
 Write-Host 'Later:  cd $HOME\venturefactoryai-content-engine ; .\dashboard.bat'
-python -m pip install --quiet --user pillow
+python -m pip install --quiet --user pillow numpy imageio-ffmpeg
 python dashboard.py

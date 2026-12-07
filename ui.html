@@ -62,6 +62,10 @@ details.pr summary{cursor:pointer;font-size:12px;color:var(--slate);margin-top:8
 .vids{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;align-items:flex-start}.vids figure{margin:0;display:flex;flex-direction:column;gap:6px}.vids video{border-radius:10px;background:#111;max-height:520px;max-width:100%}.vids video.h{width:520px}
 .vids a{font-size:13px;color:var(--ink)}
 details.adv{margin-top:8px}details.adv>summary{cursor:pointer;font-size:14px;color:var(--slate);padding:8px 0}
+.chips2{display:flex;gap:6px;flex-wrap:wrap}.hc{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--bg)}.hc.hot{border-color:var(--yellow);background:rgba(245,196,0,.16)}
+.lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--slate);margin:10px 0 3px;display:flex;justify-content:space-between;align-items:center}.lbl button{padding:2px 10px;font-size:12px}
+.pcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;background:var(--card)}.pcard h4{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.ttl{font-weight:650;font-size:16px}.cap{white-space:pre-wrap}
 footer{margin-top:36px;display:flex;justify-content:space-between;color:var(--slate);font-size:13px}
 </style></head><body>
 <header><div><h1>VentureFactory.AI <span>Content Engine</span></h1><div class="strip" id="hw"></div></div><button class="ghost" id="theme" title="Switch light and dark">Dark mode</button></header>
@@ -71,6 +75,7 @@ footer{margin-top:36px;display:flex;justify-content:space-between;color:var(--sl
 <textarea id="mkidea" placeholder="Example: Small teams lose hours every week to the same repetitive tasks. Agents can take the predictable part. People keep the judgment."></textarea>
 <details class="adv" style="margin-top:6px"><summary>Add trending posts to learn from (optional)</summary><textarea id="mktr" style="min-height:80px;font-size:14px" placeholder="Paste a few top LinkedIn or Instagram posts or captions in your niche, separate each with a blank line. Numbers like 1,204 reactions or 50k views count as heat. Stays on this computer."></textarea><div class="note">LinkedIn and Instagram have no open feed, so paste what you see trending. Live public sources (Hacker News, Mastodon, Wikipedia, Google Trends, YouTube, Instagram with your own API key) are used automatically.</div></details>
 <div class="row" style="margin-top:12px"><label class="note" style="display:flex;gap:6px;align-items:center">I want <select id="mkout" style="width:auto"><option value="both">Video + posts</option><option value="video">Video only</option><option value="posts">Script + posts only</option></select></label><button id="mkgo">Make my video</button><button class="ghost" id="mkdemo">Try it without a model (demo)</button><label class="chk" style="margin:0"><input type="checkbox" id="mkfast"> Fast draft (smaller video)</label><label class="chk" style="margin:0"><input type="checkbox" id="mkoff"> Skip live trend sources</label><span class="note" id="mkstat"></span></div>
+<div class="note" id="mkvoice" style="margin-top:8px"></div>
 <div id="mkneed"></div>
 <div class="steps" id="mksteps" style="display:none"></div><div class="bar" id="mkbar" style="display:none"><i></i></div>
 <details class="adv" id="mklogd" style="display:none" open><summary id="mklogs">What is happening now</summary><div class="log" id="mklog"></div></details>
@@ -252,17 +257,28 @@ async function mkPoll(){const j=await api("/api/job/"+mkJob);const i=STEPS.index
  if(j.status==="running")return;clearInterval(mkT);$("#mkgo").disabled=$("#mkdemo").disabled=false;
  if(j.status!=="done"){$("#mkstat").textContent="Stopped: "+(j.text||"");$("#mkstat").className="note err";return}
  $("#mkstat").textContent="Done in "+Math.round((Date.now()-mkT0)/1000)+" s.";const out=$("#mkout").value;const base="/media/"+encodeURIComponent(j.dir)+"/";
- $("#mkvids").innerHTML=out==="posts"?"":(j.videos||[]).map(v=>`<figure><video controls playsinline class="${v.aspect==="16:9"?"h":""}" src="${base+v.file}?t=${T}"></video><a href="${base+v.file}?t=${T}&dl=1" download>Download ${v.aspect} video</a></figure>`).join("");
+ $("#mkvids").innerHTML=out==="posts"?"":(j.videos||[]).map(v=>`<figure><video controls playsinline poster="${base+v.file.replace('.mp4','.jpg')}?t=${T}" class="${v.aspect==="16:9"?"h":""}" src="${base+v.file}?t=${T}"></video><a href="${base+v.file}?t=${T}&dl=1" download>Download ${v.aspect} video</a></figure>`).join("");
  const r=await api("/api/package/"+encodeURIComponent(j.dir));const cp=(r.package||{}).copy||{};
- const lab={linkedin:"LinkedIn",reel:"Instagram",short:"YouTube"};
- $("#mkposts").innerHTML=out==="video"?"":Object.entries(cp).map(([k,c])=>{const t=typeof c.copy==="object"?Object.entries(c.copy).map(([x,y])=>x+": "+(Array.isArray(y)?y.join(" "):y)).join("\n\n"):c.copy;return `<div class="copy"><h4><span>${esc(lab[k]||k)} post</span><button class="ghost" data-mkcopy="${esc(k)}">Copy</button></h4><pre id="mk-${esc(k)}">${esc(t)}</pre></div>`}).join("");
+ const lab={linkedin:"LinkedIn",reel:"Instagram",short:"YouTube Shorts"};const why={};(r.package.tag_pool||[]).forEach(p=>why[p.tag.toLowerCase()]=p);
+ const cpb=(id,txt)=>`<button class="ghost" data-cpt="${esc(txt).replace(/"/g,"&quot;")}">${id}</button>`;
+ const chips=a=>'<div class="chips2">'+a.map(t=>{const t2=t.startsWith("#")?t:"#"+t.replace(/\s+/g,"");const w=why[t2.toLowerCase()];const hot=w&&w.why!=="evergreen topic";return `<span class="hc ${hot?"hot":""}" title="${w?esc(w.why):"chosen by the model for this topic"}">${esc(t)}</span>`}).join("")+"</div>";
+ $("#mkposts").innerHTML=out==="video"?"":Object.entries(cp).map(([k,c])=>{const x=c.copy;let title,body,tg,tgtxt,all;
+  if(k==="short"){title=x.title;body=x.description;tg=x.tags||[];tgtxt=tg.join(", ")}else{title=x.title||"";body=x.post||x.caption||"";tg=x.hashtags||[];tgtxt=tg.join(" ")}
+  all=(k==="short"?title+"\n\n"+body+"\n\nTags: "+tgtxt:(title?title+"\n\n":"")+body+"\n\n"+tgtxt);
+  return `<div class="pcard"><h4><span>${esc(lab[k]||k)}</span>${cpb("Copy everything",all)}</h4>
+  ${title?`<div class="lbl"><span>${k==="short"?"Title":k==="reel"?"Cover text":"Headline"}</span>${cpb("Copy",title)}</div><div class="ttl">${esc(title)}</div>`:""}
+  <div class="lbl"><span>${k==="short"?"Description":"Caption"}</span>${cpb("Copy",body)}</div><div class="cap">${esc(body)}</div>
+  <div class="lbl"><span>${k==="short"?"Tags":"Hashtags"} <span class="note" style="text-transform:none;letter-spacing:0">highlighted = in your pasted posts or trending now</span></span>${cpb("Copy",tgtxt)}</div>${chips(tg)}</div>`}).join("");
  refresh();const rs=$("#runs");if(rs){rs.value=j.dir}}
+async function voiceRow(){const t=await api("/api/tools");$("#mkvoice").innerHTML=t.voice==="natural"?"Voice: natural offline voice (Kokoro).":'Voice: this computer\'s own voice, which sounds basic. <button class="ghost" id="mkvoicebtn" style="padding:3px 10px;font-size:12px">Get natural voice (about 90 MB, one time)</button>'}
+voiceRow();
 $("#mkgo").onclick=()=>mkStart(false);$("#mkdemo").onclick=()=>mkStart(true);
 $("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("vf-theme",t)}catch(e){}$("#theme").textContent=t==="dark"?"Light mode":"Dark mode"};
 $("#theme").textContent=document.documentElement.dataset.theme==="dark"?"Light mode":"Dark mode";
 document.addEventListener("click",async e=>{const d=e.target.dataset;
+ if(e.target.id==="mkvoicebtn"){const r=await api("/api/voice/install",{});if(r.error){$("#mkstat").textContent=r.error;return}e.target.disabled=true;const t=setInterval(async()=>{const j=await api("/api/job/"+r.job);e.target.textContent=j.status==="running"?(j.text||"Installing..."):j.status==="done"?"Ready":"Failed: "+j.text;if(j.status!=="running"){clearInterval(t);if(j.status==="done")voiceRow();else e.target.disabled=false}},1000)}
  if(e.target.id==="mktools"){const r=await api("/api/tools/install",{});e.target.disabled=true;e.target.textContent="Installing...";const t=setInterval(async()=>{const j=await api("/api/job/"+r.job);if(j.status!=="running"){clearInterval(t);if(j.status==="done"){$("#mkneed").innerHTML='<div class="banner">Video tools ready. Press Make my video.</div>'}else{e.target.disabled=false;e.target.textContent="Try again";$("#mkstat").textContent=j.text;$("#mkstat").className="note err"}}},1000)}
- if(d.mkcopy){await navigator.clipboard.writeText($("#mk-"+d.mkcopy).textContent);e.target.textContent="Copied";setTimeout(()=>e.target.textContent="Copy",1200)}
+ if(d.cpt!==undefined){const old=e.target.textContent;await navigator.clipboard.writeText(d.cpt);e.target.textContent="Copied";setTimeout(()=>e.target.textContent=old,1200)}
  if(d.model&&e.target.id==="mkdl"){const r=await api("/api/pull",{model:d.model});if(r.error){$("#mkstat").textContent=r.error;return}
   e.target.disabled=true;const id=r.job;const t=setInterval(async()=>{const j=await api("/api/job/"+id);e.target.textContent=j.status==="running"?"Downloading "+(j.pct||0)+"%":j.status==="done"?"Ready. Press Make my video":"Failed: "+(j.text||"");if(j.status!=="running"){clearInterval(t);e.target.disabled=false;if(j.status==="done")$("#mkneed").innerHTML=""}},1000)}});
 </script></body></html>

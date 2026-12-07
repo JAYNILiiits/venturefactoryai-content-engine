@@ -52,14 +52,18 @@ def copy_issues(platform, c, brand, evidence):
                 out.append(("error", "linkedin.hashtags", f"'{t}' should look like #CamelCase"))
         if "#" in body:
             out.append(("error", "linkedin.post", "hashtags belong in the hashtags field, not the body"))
-        text = body
+        text = body + "\n" + c.get("title", "")
+        if len(c.get("title", "")) > 70:
+            out.append(("error", "linkedin.title", f"{len(c['title'])} characters; keep under 70"))
     elif platform == "instagram":
         body, tags = c["caption"], c["hashtags"]
         if words(body) > 80:
             out.append(("error", "instagram.caption", f"{words(body)} words; keep under 80"))
         if not 3 <= len(tags) <= 5:
             out.append(("error", "instagram.hashtags", "use 3 to 5 hashtags"))
-        text = body
+        text = body + "\n" + c.get("title", "")
+        if len(c.get("title", "")) > 45:
+            out.append(("error", "instagram.title", f"{len(c['title'])} characters; keep under 45"))
     else:
         if len(c["title"]) > 70:
             out.append(("error", "youtube.title", f"{len(c['title'])} characters; keep under 70"))

@@ -1,103 +1,112 @@
 {
- "name": "VentureFactory.AI",
- "about": "A collective of ten independently led specialist AI companies that helps businesses work out where AI actually fits.",
- "audience": "business leaders and operations or transformation teams in mid-size companies who are curious about AI but unsure where to start",
- "products": {
-  "AI60": "two 30-minute conversations, then a tailored AI Opportunity Catalogue (ai60.ai). The 60% off week ended 3 Dec 2026: do not reuse that offer.",
-  "EmployAgents.AI": "AI agents inside everyday business workflows, for repetitive and predictable tasks",
-  "GETAI Foundation": "AI awareness, education and capability for communities left out of the conversation",
-  "Beyond Z Technologies": "custom AI builds, fine-tuning, integrations, training",
-  "X247.AI": "conversational AI for internal knowledge answers and customer engagement",
-  "Themelios Technologies": "UK operating partner for AI and data projects",
-  "Limner Consulting": "BI, dashboards and analytics",
-  "DealershipIntelligence.AI": "AI for automotive dealerships",
-  "InternalAuditors.AI": "continuous AI-assisted internal audit",
-  "FullyAutomate.AI": "deterministic, rule-based workflow automation",
-  "TrainUs.AI": "adoption and training, built around Jo, an AI tutor for employees"
- },
- "voice": {
-  "rules": [
-   "Open with a situation the reader recognises, not a claim about AI.",
-   "Plain words, short sentences, no jargon. Write the way a calm colleague explains something.",
-   "Hedge honestly: 'AI can help', 'it may', 'often'. Never promise results.",
-   "One idea per post. End on one practical principle or a simple question.",
-   "People review and decide; AI takes the repetitive parts. Keep people at the centre.",
-   "No hype, no emojis, no exclamation marks, no em dashes."
-  ],
-  "emoji": false,
-  "hashtags": {
-   "count": [
-    2,
-    3
-   ],
-   "style": "CamelCase, topic first, e.g. #BusinessTransformation #AI"
+  "name": "VentureFactory.AI",
+  "about": "A collective of ten independently led specialist AI companies that helps businesses work out where AI actually fits.",
+  "audience": "business leaders and operations or transformation teams in mid-size companies who are curious about AI but unsure where to start",
+  "products": {
+    "AI60": "two 30-minute conversations, then a tailored AI Opportunity Catalogue (ai60.ai). The 60% off week ended 3 Dec 2026: do not reuse that offer.",
+    "EmployAgents.AI": "AI agents inside everyday business workflows, for repetitive and predictable tasks",
+    "GETAI Foundation": "AI awareness, education and capability for communities left out of the conversation",
+    "Beyond Z Technologies": "custom AI builds, fine-tuning, integrations, training",
+    "X247.AI": "conversational AI for internal knowledge answers and customer engagement",
+    "Themelios Technologies": "UK operating partner for AI and data projects",
+    "Limner Consulting": "BI, dashboards and analytics",
+    "DealershipIntelligence.AI": "AI for automotive dealerships",
+    "InternalAuditors.AI": "continuous AI-assisted internal audit",
+    "FullyAutomate.AI": "deterministic, rule-based workflow automation",
+    "TrainUs.AI": "adoption and training, built around Jo, an AI tutor for employees"
   },
-  "linkedin_words": [
-   40,
-   170
-  ]
- },
- "banned": [
-  "revolutioniz",
-  "game-changer",
-  "game changer",
-  "game-changing",
-  "unlock",
-  "supercharge",
-  "cutting-edge",
-  "seamless",
-  "leverage",
-  "delve",
-  "tapestry",
-  "landscape of",
-  "harness the power",
-  "elevate your",
-  "paradigm",
-  "synergy",
-  "10x",
-  "guarantee",
-  "in today's fast-paced",
-  "fast-paced world",
-  "ever-evolving",
-  "journey",
-  "a testament",
-  "powered by ai",
-  "ai-powered",
-  "transformative",
-  "dive into",
-  "let's dive",
-  "dive deeper",
-  "in a world where",
-  "at the end of the day",
-  "whether you're",
-  "unleash",
-  "navigate the",
-  "ever-changing",
-  "it's important to note",
-  "here's the thing",
-  "buckle up",
-  "rest assured",
-  "in conclusion",
-  "moreover",
-  "furthermore",
-  "cutting edge",
-  "next level",
-  "next-level",
-  "robust",
-  "empower"
- ],
- "visual": {
-  "style": "Clean, calm editorial look. Pale off-white to cool blue-grey seamless background with soft diffused light. Objects are matte white paper cards, brushed grey metal and soft ceramic. One bright yellow glowing line is the only accent colour and acts as the connector between objects. Shallow depth of field, minimal clutter.",
-  "anchors": "the same thin bright yellow glow line appears in every shot; palette limited to white, pale grey, steel grey and that yellow; the same matte materials throughout",
-  "negative": "text, letters, logos, watermarks, subtitles, captions, people's faces, cartoon style, clutter, neon colours other than yellow",
-  "narrator": "calm, warm, unhurried, neutral accent",
-  "music": "soft minimal piano, no vocals, very low",
-  "reference_images": [
-   "brand/ref_papercraft.png",
-   "brand/ref_plate.png",
-   "brand/ref_quote.png"
+  "voice": {
+    "rules": [
+      "Open with a situation the reader recognises, not a claim about AI.",
+      "Plain words, short sentences, no jargon. Write the way a calm colleague explains something.",
+      "Hedge honestly: 'AI can help', 'it may', 'often'. Never promise results.",
+      "One idea per post. End on one practical principle or a simple question.",
+      "People review and decide; AI takes the repetitive parts. Keep people at the centre.",
+      "No hype, no emojis, no exclamation marks, no em dashes."
+    ],
+    "emoji": false,
+    "hashtags": {
+      "count": [
+        2,
+        3
+      ],
+      "style": "CamelCase, topic first, e.g. #BusinessTransformation #AI"
+    },
+    "linkedin_words": [
+      40,
+      170
+    ]
+  },
+  "banned": [
+    "revolutioniz",
+    "game-changer",
+    "game changer",
+    "game-changing",
+    "unlock",
+    "supercharge",
+    "cutting-edge",
+    "seamless",
+    "leverage",
+    "delve",
+    "tapestry",
+    "landscape of",
+    "harness the power",
+    "elevate your",
+    "paradigm",
+    "synergy",
+    "10x",
+    "guarantee",
+    "in today's fast-paced",
+    "fast-paced world",
+    "ever-evolving",
+    "journey",
+    "a testament",
+    "powered by ai",
+    "ai-powered",
+    "transformative",
+    "dive into",
+    "let's dive",
+    "dive deeper",
+    "in a world where",
+    "at the end of the day",
+    "whether you're",
+    "unleash",
+    "navigate the",
+    "ever-changing",
+    "it's important to note",
+    "here's the thing",
+    "buckle up",
+    "rest assured",
+    "in conclusion",
+    "moreover",
+    "furthermore",
+    "cutting edge",
+    "next level",
+    "next-level",
+    "robust",
+    "empower"
   ],
-  "note": "Brand posts are abstract objects, not people. Rendered text is added in editing, never generated by the video model."
- },
- "site_note": "venturefactory.ai has no video or live demo (checked 7 Dec 2026). Its site metaphor is a clinic: AI60 is the general physician, member companies are specialists. Site theme colour is slate grey #58656f. Do not reuse its unsupported 'zero attrition' style claims."
+  "visual": {
+    "style": "Clean, calm editorial look. Pale off-white to cool blue-grey seamless background with soft diffused light. Objects are matte white paper cards, brushed grey metal and soft ceramic. One bright yellow glowing line is the only accent colour and acts as the connector between objects. Shallow depth of field, minimal clutter.",
+    "anchors": "the same thin bright yellow glow line appears in every shot; palette limited to white, pale grey, steel grey and that yellow; the same matte materials throughout",
+    "negative": "text, letters, logos, watermarks, subtitles, captions, people's faces, cartoon style, clutter, neon colours other than yellow",
+    "narrator": "calm, warm, unhurried, neutral accent",
+    "music": "soft minimal piano, no vocals, very low",
+    "reference_images": [
+      "brand/ref_papercraft.png",
+      "brand/ref_plate.png",
+      "brand/ref_quote.png"
+    ],
+    "note": "Brand posts are abstract objects, not people. Rendered text is added in editing, never generated by the video model."
+  },
+  "site_note": "venturefactory.ai has no video or live demo (checked 7 Dec 2026). Its site metaphor is a clinic: AI60 is the general physician, member companies are specialists. Site theme colour is slate grey #58656f. Do not reuse its unsupported 'zero attrition' style claims.",
+  "evergreen_tags": [
+    "AIAgents",
+    "Automation",
+    "FutureOfWork",
+    "SmallBusiness",
+    "BusinessTransformation",
+    "Productivity",
+    "Startups"
+  ]
 }

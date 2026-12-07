@@ -348,7 +348,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad token"})
         parts = path.split("/")
         f = OUT / Path(parts[2]).name / Path(parts[3]).name if len(parts) == 4 else None
-        if not f or f.suffix != ".mp4" or not f.is_file():
+        if not f or f.suffix not in (".mp4", ".jpg") or not f.is_file():
             return self._send(404, {"error": "not found"})
         size, start, end = f.stat().st_size, 0, f.stat().st_size - 1
         rng = self.headers.get("Range", "")
@@ -360,7 +360,7 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 start, end = 0, size - 1
         self.send_response(206 if rng else 200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", "video/mp4" if f.suffix == ".mp4" else "image/jpeg")
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         if rng:
@@ -512,6 +512,19 @@ class H(BaseHTTPRequestHandler):
                 ok, msg = tools.install()
                 j.update(status="done" if ok else "error", text=msg, pct=100)
             threading.Thread(target=work, daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/voice/install":
+            with LOCK:
+                if any(j["kind"] == "voice" and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "already installing"})
+                jid = new_job("voice")
+
+            def vwork(j=JOBS[jid]):
+                def prog(t):
+                    j["text"] = t
+                ok, msg = tools.install_voice(prog)
+                j.update(status="done" if ok else "error", text=msg, pct=100)
+            threading.Thread(target=vwork, daemon=True).start()
             return self._send(200, {"job": jid})
         if path == "/api/demo":
             pkg = DEMO.build_package()

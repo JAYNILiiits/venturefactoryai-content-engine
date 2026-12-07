@@ -1,5 +1,6 @@
 """Script -> shot list -> video-model prompts (Veo-style: one directed shot per clip) and platform copy."""
 from . import brand as B
+from . import tags
 from .textutil import slug, words
 
 CLIP_SECONDS = (4, 6, 8)
@@ -12,10 +13,10 @@ SHOT_SCHEMA = {"type": "object", "required": ["beat", "subject_action", "setting
 SCRIPT_SCHEMA = {"title": "script", "type": "object", "required": ["title", "shots"], "properties": {
     "title": {"type": "string"}, "shots": {"type": "array", "minItems": 3, "maxItems": 5, "items": SHOT_SCHEMA}}}
 COPY_SCHEMAS = {
-    "linkedin": {"title": "copy_linkedin", "type": "object", "required": ["post", "hashtags"], "properties": {
-        "post": {"type": "string"}, "hashtags": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string"}}}},
-    "instagram": {"title": "copy_instagram", "type": "object", "required": ["caption", "hashtags"], "properties": {
-        "caption": {"type": "string"}, "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}}}},
+    "linkedin": {"title": "copy_linkedin", "type": "object", "required": ["title", "post", "hashtags"], "properties": {
+        "title": {"type": "string"}, "post": {"type": "string"}, "hashtags": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string"}}}},
+    "instagram": {"title": "copy_instagram", "type": "object", "required": ["title", "caption", "hashtags"], "properties": {
+        "title": {"type": "string"}, "caption": {"type": "string"}, "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}}}},
     "youtube": {"title": "copy_youtube", "type": "object", "required": ["title", "description", "tags"], "properties": {
         "title": {"type": "string"}, "description": {"type": "string"}, "tags": {"type": "array", "maxItems": 8, "items": {"type": "string"}}}}}
 
@@ -64,16 +65,25 @@ def render(script, brand, aspect, tag):
     return jobs
 
 
-def write_copy(llm, platform, angle, script, brand, posts, progress=None):
+def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None):
     rules = {
         "linkedin": (f"Write the LinkedIn post, {brand['voice']['linkedin_words'][0]} to {brand['voice']['linkedin_words'][1]} words. "
                      "Short paragraphs. First line is a situation the reader recognises. End on one practical principle or a simple question. "
+                     "title: a plain headline under 70 characters, the same promise as the video, no clickbait. "
                      "hashtags: 2 or 3, CamelCase with a leading #, topic first. Do not put hashtags in the post body. No emojis."),
-        "instagram": "Write the Instagram caption, under 60 words, first line must work alone. hashtags: 3 to 5, with a leading #.",
+        "instagram": "Write the Instagram caption, under 60 words, first line must work alone. title: cover text under 40 characters, 3 to 6 words. "
+                     "hashtags: 3 to 5, CamelCase with a leading #, mixing one broad tag and specific topic tags.",
         "youtube": "Write the YouTube Shorts title (under 70 characters, plain, no clickbait), a description under 100 words that "
                    "ends with the line 'Learn more: <link>', and up to 6 tags."}[platform]
+    pool = [p for p in (tag_pool or []) if p["rel"]][:8]
+    if pool and platform != "youtube":
+        rules += " Tags that are trending or relevant right now (use the ones that truly fit the topic, do not force any): " + ", ".join(p["tag"] for p in pool) + "."
     user = (f"{rules}\n\nHook: {angle['hook']}\nPoint: {angle['point']}\nTakeaway: {angle['takeaway']}\n"
             f"Video voiceover: {' '.join(s['voiceover'] for s in script['shots'])}\n"
             f"Examples of our tone (do not copy): {' | '.join(B.sample_hooks(posts))}\n"
             "Do not invent statistics, offers or quotes.")
-    return llm.json(_sys(brand), user, COPY_SCHEMAS[platform], max_tokens=650, progress=progress)
+    out = llm.json(_sys(brand), user, COPY_SCHEMAS[platform], max_tokens=650, progress=progress)
+    if platform in ("linkedin", "instagram"):
+        lo, hi = brand["voice"]["hashtags"]["count"] if platform == "linkedin" else (3, 5)
+        out["hashtags"] = tags.finalize(out.get("hashtags", []), tag_pool or [], lo, hi)
+    return out

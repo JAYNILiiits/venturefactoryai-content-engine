@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 import profiles as P
+from cengine import tags as TG
 from cengine import brand as B, compose, ideate, lint, research, score
 from cengine.llm import LLMError, Ollama
 from cengine.textutil import slug
@@ -50,8 +51,8 @@ def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None):
     return script, jobs, issues
 
 
-def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds):
-    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"))
+def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds, pool=None):
+    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"), tag_pool=pool)
     for r in range(rounds + 1):
         issues = lint.copy_issues(platform, c, brand, evidence)
         errs = [i for i in issues if i[0] == "error"]
@@ -279,12 +280,14 @@ def main(argv=None):
         if a.stage == "copy":
             pkg = json.loads((rd / "package.json").read_text("utf-8"))
             ev = evidence_for(idea, brand, posts, res, pkg["angle"])
+            pool = TG.build_pool(res, idea, brand, pkg["angle"]["hook"] + " " + pkg["angle"]["point"])
+            pkg["tag_pool"] = pool
             for p in plats:
                 aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
                 if aspect not in pkg["videos"]:
                     continue
                 log(f"4/5 {p} copy")
-                c_, iss = build_copy(llm, ctype, pkg["angle"], pkg["videos"][aspect]["script"], brand, posts, ev, cfg["repair_rounds"])
+                c_, iss = build_copy(llm, ctype, pkg["angle"], pkg["videos"][aspect]["script"], brand, posts, ev, cfg["repair_rounds"], pool)
                 pkg["copy"][p] = {"type": ctype, "aspect": aspect, "copy": c_, "issues": iss}
                 log("")
             write_package(rd, pkg)
@@ -294,6 +297,7 @@ def main(argv=None):
             picks = [angles[max(0, min(len(angles), a.angle) - 1)]] if a.stage == "script" else angles[: a.top]
             for n, ang in enumerate(picks, 1):
                 ev = evidence_for(idea, brand, posts, res, ang)
+                pool = TG.build_pool(res, idea, brand, ang["hook"] + " " + ang["point"])
                 log(f"3/5 storyboard for angle: {ang['hook']}")
                 vids = build_all_video(llm, cfg, brand, ang, plats, ev)
                 log("")
@@ -302,10 +306,10 @@ def main(argv=None):
                     log("4/5 platform copy")
                     for p in plats:
                         aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
-                        c_, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"])
+                        c_, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"], pool)
                         copies[p] = {"type": ctype, "aspect": aspect, "copy": c_, "issues": iss}
                         log("")
-                pkg = {"idea": idea, "angle": ang, "videos": vids, "copy": copies, "research": res, "model": prof["model"],
+                pkg = {"idea": idea, "angle": ang, "videos": vids, "copy": copies, "tag_pool": pool, "research": res, "model": prof["model"],
                        "profile": prof["id"], "generated_at": datetime.now().isoformat(timespec="seconds")}
                 d = rd if a.resume else Path(a.out) / f"{stamp}-{slug(idea, 30)}-{n}"
                 if not a.resume:
