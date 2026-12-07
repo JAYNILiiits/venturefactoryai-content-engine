@@ -1,0 +1,526 @@
+"""VentureFactory.AI Content Engine dashboard: a local web page to see this computer, choose and download a model, run an idea,
+read the results and remove models. Nothing downloads until you press Download. Stdlib only, listens on 127.0.0.1 only.
+  python dashboard.py            opens http://127.0.0.1:8765
+  python dashboard.py --port 9000 --no-browser"""
+import argparse
+import json
+import os
+import secrets
+import socket
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import profiles as P
+from cengine import brand as B, compose, lint
+from cengine import demo as DEMO
+from cengine.llm import LLMError, Ollama
+
+HERE = Path(__file__).resolve().parent
+STATE, OUT = HERE / "state", HERE / "out"
+JOBS = {}
+LOCK = threading.Lock()
+TOKEN = secrets.token_urlsafe(16)
+PLATFORMS = ("linkedin", "reel", "short")
+
+
+def cfg():
+    return json.loads((HERE / "config.json").read_text("utf-8"))
+
+
+def llm():
+    c = cfg()["llm"]
+    return Ollama("x", c["url"], c["temperature"], c["num_ctx"], timeout=30)
+
+
+def selected():
+    return P.load_selected(STATE)
+
+
+def save_selected(d):
+    STATE.mkdir(exist_ok=True)
+    (STATE / "selected.json").write_text(json.dumps(d), "utf-8")
+
+
+def state():
+    hw = P.detect_hw()
+    o = llm()
+    up = o.reachable()
+    have = o.installed() if up else []
+    sel = selected()
+    rec = P.auto_profile(hw)
+    try:
+        bench = json.loads((STATE / "bench.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        bench = {}
+    rows = []
+    for p in P.PROFILES:
+        f = P.fit(p, hw)
+        inst = p["model"] in have
+        rows.append(dict(speed=bench.get(p["model"]), id=p["id"], name=p["name"], model=p["model"], gb=p["est_gb"], licence=p["licence"], blurb=p["blurb"],
+                         fit=f, suggested=p["id"] == rec, installed=inst))
+    return dict(hw=hw, ollama_installed=bool(shutil.which("ollama")), ollama_running=up, free_gb=round(P.free_gb(str(HERE)), 1),
+                profiles=rows, selected=sel.get("profile") or "", eco=bool(sel.get("eco")), suggested=rec,
+                jobs={k: {x: v[x] for x in ("kind", "status", "text", "pct", "dir")} for k, v in JOBS.items()}, runs=runs())
+
+
+def runs():
+    if not OUT.is_dir():
+        return []
+    ds = sorted((d for d in OUT.iterdir() if (d / "package.json").exists()), key=lambda d: d.name, reverse=True)
+    return [d.name for d in ds[:30]]
+
+
+def new_job(kind):
+    jid = uuid.uuid4().hex[:8]
+    JOBS[jid] = dict(kind=kind, status="running", text="starting", pct=0, log=[], dir="")
+    return jid
+
+
+def friendly(e):
+    t = str(e)
+    low = t.lower()
+    if any(k in low for k in ("no such host", "lookup", "dial tcp", "timed out", "timeout", "connection refused", "connection reset", "network is unreachable", "getaddrinfo")):
+        return ("Cannot reach the Ollama download server (registry.ollama.ai). This is an internet or DNS problem on this computer, not the engine. "
+                "Check the connection, turn off any VPN or proxy, or set DNS to 1.1.1.1 / 8.8.8.8, then press Try again. Use 'Check connection' to test.")
+    if "not enough free disk" in low:
+        return t
+    return t[:240]
+
+
+def net():
+    res = {"dns": False, "https": False, "detail": ""}
+
+    def work():
+        try:
+            socket.getaddrinfo("registry.ollama.ai", 443)
+            res["dns"] = True
+        except OSError as e:
+            res["detail"] = str(e)
+            return
+        try:
+            urllib.request.urlopen(urllib.request.Request("https://registry.ollama.ai/v2/"), timeout=8)
+            res["https"] = True
+        except urllib.error.HTTPError:
+            res["https"] = True  # any HTTP answer means the server is reachable
+        except Exception as e:  # noqa: BLE001
+            res["detail"] = str(e)[:200]
+    th = threading.Thread(target=work, daemon=True)
+    th.start()
+    th.join(12)
+    return res
+
+
+def do_pull(jid, model):
+    j = JOBS[jid]
+    try:
+        need = next(p["est_gb"] for p in P.PROFILES if p["model"] == model) * 1.2 + 0.5
+        if P.free_gb(str(HERE)) < need:
+            raise LLMError(f"Not enough free disk: need about {need:.1f} GB.")
+        o = Ollama(model, cfg()["llm"]["url"], timeout=3600)
+        j["text"] = "starting Ollama"
+        o.ensure_server()
+
+        def cb(t):
+            j["text"] = t
+            if t.endswith("%"):
+                try:
+                    j["pct"] = int(t.rsplit(" ", 1)[1][:-1])
+                except ValueError:
+                    pass
+        o.pull(model, cb)
+        j.update(status="done", text="downloaded", pct=100)
+    except Exception as e:  # noqa: BLE001
+        j.update(status="error", text=friendly(e))
+
+
+def do_bench(jid, model):
+    j = JOBS[jid]
+    try:
+        c = cfg()["llm"]
+        o = Ollama(model, c["url"], c["temperature"], min(c["num_ctx"], 3072), timeout=600, think=next((p["think"] for p in P.PROFILES if p["model"] == model), None))
+        o.ensure_server()
+        r = o.bench()
+        est = 2300 / max(r["out_tps"], 0.1) + 2500 / max(r["prompt_tps"], 0.1)
+        r["full_run_min"] = round(est / 60, 1)
+        f = STATE / "bench.json"
+        have = json.loads(f.read_text("utf-8")) if f.exists() else {}
+        have[model] = r
+        STATE.mkdir(exist_ok=True)
+        f.write_text(json.dumps(have), "utf-8")
+        j.update(status="done", text=f"{r['out_tps']} tokens/s", pct=100)
+    except Exception as e:  # noqa: BLE001
+        j.update(status="error", text=friendly(e))
+
+
+def do_run(jid, body):
+    j = JOBS[jid]
+    ce = str(HERE / "content_engine.py")
+    stage = body.get("stage")
+    if body.get("resume"):
+        cmd = [sys.executable, ce, "--resume", str(OUT / Path(body["resume"]).name), "--stage", stage, "--platforms", ",".join(body["platforms"])]
+        if stage == "script":
+            cmd += ["--angle", str(body.get("angle", 1))]
+    else:
+        cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", str(body["top"])]
+        if stage == "angles":
+            cmd += ["--stage", "angles"]
+    for flag in ("eco", "offline", "render"):
+        if body.get(flag):
+            cmd.append("--" + flag)
+    rc = _stream(j, cmd)
+    if rc is None:
+        return
+    j.update(status="done" if rc in (0, 2) else "error", text="finished" if rc in (0, 2) else (j["log"][-1] if j["log"] else f"exit {rc}"), pct=100)
+
+
+def _stream(j, cmd, on_line=None):
+    """Run cmd, stream its output lines into job j. Returns the exit code (None if it could not start)."""
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    try:
+        pr = subprocess.Popen(cmd, cwd=str(HERE), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
+        buf = b""
+        while True:
+            ch = pr.stdout.read(1)
+            if not ch:
+                break
+            if ch in (b"\n", b"\r"):
+                line = buf.decode("utf-8", "replace").strip()
+                buf = b""
+                if line:
+                    j["log"].append(line)
+                    j["text"] = line
+                    if "RUN_DIR=" in line:
+                        j["dir"] = Path(line.split("RUN_DIR=", 1)[1].split("  (")[0].strip()).name
+                    if on_line:
+                        on_line(line)
+            else:
+                buf += ch
+        return pr.wait()
+    except Exception as e:  # noqa: BLE001
+        j.update(status="error", text=str(e))
+        return None
+
+
+def need_model():
+    """The profile Make will use if its model is not on this computer yet, else None. Never downloads."""
+    hw = P.detect_hw()
+    sel = selected()
+    want = P.resolve(sel.get("profile") or cfg()["llm"].get("profile", "auto"), hw)
+    if sel.get("eco"):
+        want = P.eco_profile(want)
+    p = P.BY_ID[want]
+    o = llm()
+    if not o.reachable():
+        try:
+            o.ensure_server()
+        except LLMError:
+            return dict(p, no_ollama=True)
+    return None if p["model"] in o.installed() else p
+
+
+def do_make(jid, body):
+    """Simple mode: idea -> research -> best angle -> storyboard -> posts -> finished motion video(s)."""
+    import re
+    j = JOBS[jid]
+    j["videos"] = []
+    j["step"] = "Starting"
+    ce = str(HERE / "content_engine.py")
+    if body.get("demo"):
+        name = time.strftime("%Y%m%d-%H%M") + "-demo-video"
+        write_package(OUT / name, DEMO.build_package())
+        j.update(dir=name, pct=60, step="Using the built-in demo storyboard")
+    else:
+        cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", "1"]
+        for flag in ("eco", "offline"):
+            if body.get(flag):
+                cmd.append("--" + flag)
+        names = {1: "Reading the trends", 2: "Finding the best angle", 3: "Writing the storyboard", 4: "Writing the posts", 5: "Checking the brand rules"}
+
+        def on(line):
+            m = re.match(r"^(\d)/5", line)
+            if m:
+                n = int(m.group(1))
+                j["step"], j["pct"] = names.get(n, line), min(58, n * 11)
+        rc = _stream(j, cmd, on)
+        if rc is None:
+            return
+        if rc not in (0, 2) or not j["dir"]:
+            return j.update(status="error", text=friendly(next((l[6:] for l in reversed(j["log"]) if l.startswith("ERROR:")), j["log"][-1] if j["log"] else f"exit {rc}")))
+    rd = OUT / j["dir"]
+    try:
+        aspects = list(json.loads((rd / "package.json").read_text("utf-8"))["videos"])
+    except (OSError, ValueError, KeyError):
+        return j.update(status="error", text="The storyboard was not written.")
+    aspects.sort(key=lambda a: a != "9:16")
+    for k, asp in enumerate(aspects):
+        base = 60 + 40 * k // len(aspects)
+        span = 40 // len(aspects)
+        j["step"] = f"Making the {asp} video"
+        cmd = [sys.executable, str(HERE / "motion.py"), str(rd), "--aspect", asp] + (["--draft"] if body.get("draft") else [])
+
+        def on2(line, base=base, span=span):
+            m = re.search(r"drawing (\d+)%", line)
+            if m:
+                j["pct"] = base + span * int(m.group(1)) // 100
+        rc = _stream(j, cmd, on2)
+        out = rd / f"video-{asp.replace(':', 'x')}.mp4"
+        if rc != 0 or not out.exists():
+            return j.update(status="error", text=next((l for l in reversed(j["log"]) if "ffmpeg" in l or "Pillow" in l), "Could not make the video."))
+        j["videos"].append({"aspect": asp, "file": out.name})
+    j.update(status="done", text="finished", pct=100, step="Done")
+
+
+BEATS = ("hook", "setup", "turn", "payoff", "cta")
+FIELDS = ("subject_action", "setting", "camera", "lighting", "voiceover", "sfx", "on_screen_text")
+
+
+def write_package(d, pkg):
+    import content_engine as CE
+    CE.write_package(d, pkg)
+
+
+def save_storyboard(body):
+    """Re-check an edited storyboard against the brand rules and rebuild the video prompts from it."""
+    name, asp = Path(str(body.get("name", ""))).name, body.get("aspect")
+    d = OUT / name
+    if not (d / "package.json").exists():
+        return 404, {"error": "run not found"}
+    pkg = json.loads((d / "package.json").read_text("utf-8"))
+    if asp not in pkg["videos"]:
+        return 400, {"error": "unknown aspect"}
+    shots_in = (body.get("script") or {}).get("shots")
+    if not isinstance(shots_in, list) or not 3 <= len(shots_in) <= 5:
+        return 400, {"error": "a storyboard needs 3 to 5 scenes"}
+    shots = []
+    for s in shots_in:
+        try:
+            sec = int(s.get("seconds"))
+        except (TypeError, ValueError):
+            sec = 6
+        shot = {"beat": s.get("beat") if s.get("beat") in BEATS else "setup", "seconds": sec if sec in compose.CLIP_SECONDS else 6}
+        for k in FIELDS:
+            shot[k] = str(s.get(k, "")).strip()[:600]
+        shots.append(shot)
+    script = {"title": str(body["script"].get("title", ""))[:120] or pkg["videos"][asp]["title"], "shots": shots}
+    brand, _ = B.load()
+    evidence = "\n".join([pkg["idea"], json.dumps(brand["products"]), pkg["angle"].get("evidence", "")]
+                         + [t.get("title", "") + " " + t.get("text", "") for t in pkg.get("research", {}).get("items", [])])
+    tag = pkg["videos"][asp]["jobs"][0]["shot_id"].rsplit("-s", 1)[0]
+    jobs = compose.render(script, brand, asp, tag)
+    issues = lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
+    pkg["videos"][asp] = {"title": script["title"], "script": script, "jobs": jobs, "issues": issues}
+    pkg["edited"] = True
+    write_package(d, pkg)
+    return 200, {"ok": True, "issues": issues, "jobs": jobs}
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        b = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _ok(self):
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return host in ("127.0.0.1", "localhost")  # blocks DNS-rebinding
+
+    def _media(self, path):
+        from urllib.parse import parse_qs, urlparse
+        if parse_qs(urlparse(self.path).query).get("t", [""])[0] != TOKEN:
+            return self._send(403, {"error": "bad token"})
+        parts = path.split("/")
+        f = OUT / Path(parts[2]).name / Path(parts[3]).name if len(parts) == 4 else None
+        if not f or f.suffix != ".mp4" or not f.is_file():
+            return self._send(404, {"error": "not found"})
+        size, start, end = f.stat().st_size, 0, f.stat().st_size - 1
+        rng = self.headers.get("Range", "")
+        if rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            try:
+                start = int(a) if a else max(0, size - int(b))
+                end = min(int(b), size - 1) if a and b else end
+            except ValueError:
+                start, end = 0, size - 1
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if rng:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if self.path.find("dl=1") > 0:
+            self.send_header("Content-Disposition", f'attachment; filename="{f.name}"')
+        self.end_headers()
+        try:
+            with open(f, "rb") as fh:
+                fh.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = fh.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def do_GET(self):
+        if not self._ok():
+            return self._send(403, {"error": "bad host"})
+        path = self.path.split("?")[0]
+        if path.startswith("/media/"):
+            return self._media(path)
+        if path == "/":
+            html = (HERE / "ui.html").read_text("utf-8").replace("__TOKEN__", TOKEN)
+            return self._send(200, html.encode("utf-8"), "text/html")
+        if self.headers.get("X-Token") != TOKEN:
+            return self._send(403, {"error": "bad token"})
+        if path == "/api/net":
+            return self._send(200, net())
+        if path == "/api/state":
+            return self._send(200, state())
+        if path.startswith("/api/job/"):
+            j = JOBS.get(path.rsplit("/", 1)[1])
+            return self._send(200, {**j, "log": j["log"][-60:]} if j else {"status": "missing"})
+        if path.startswith("/api/angles/"):
+            n = Path(path.rsplit("/", 1)[1]).name
+            f = OUT / n / "angles.json"
+            if not f.exists():
+                return self._send(404, {"error": "not found"})
+            return self._send(200, {"name": n, "angles": json.loads(f.read_text("utf-8"))})
+        if path.startswith("/api/package/"):
+            name = Path(path.rsplit("/", 1)[1]).name
+            d = OUT / name
+            if not (d / "package.json").exists():
+                return self._send(404, {"error": "not found"})
+            pkg = json.loads((d / "package.json").read_text("utf-8"))
+            md = (d / "package.md").read_text("utf-8") if (d / "package.md").exists() else ""
+            br, _ = B.load()
+            return self._send(200, {"name": name, "dir": str(d), "package": pkg, "markdown": md,
+                                    "brand": {"music": br["visual"]["music"], "narrator": br["visual"]["narrator"], "wps": lint.WPS}})
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if not self._ok() or self.headers.get("X-Token") != TOKEN:
+            return self._send(403, {"error": "bad token"})
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        except ValueError:
+            return self._send(400, {"error": "bad json"})
+        models = {p["model"] for p in P.PROFILES}
+        path = self.path
+        if path == "/api/select":
+            if body.get("profile") not in P.BY_ID and body.get("profile") != "auto":
+                return self._send(400, {"error": "unknown profile"})
+            save_selected({"profile": "" if body["profile"] == "auto" else body["profile"], "eco": bool(body.get("eco"))})
+            return self._send(200, {"ok": True})
+        if path == "/api/pull":
+            if body.get("model") not in models:
+                return self._send(400, {"error": "unknown model"})
+            with LOCK:
+                if any(j["kind"] == "pull" and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "a download is already running"})
+                jid = new_job("pull")
+            threading.Thread(target=do_pull, args=(jid, body["model"]), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/bench":
+            if body.get("model") not in models:
+                return self._send(400, {"error": "unknown model"})
+            with LOCK:
+                if any(j["status"] == "running" and j["kind"] in ("bench", "pull") for j in JOBS.values()):
+                    return self._send(409, {"error": "wait for the current download or speed test"})
+                jid = new_job("bench")
+            threading.Thread(target=do_bench, args=(jid, body["model"]), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/remove":
+            if body.get("model") not in models:
+                return self._send(400, {"error": "unknown model"})
+            try:
+                Ollama(body["model"], cfg()["llm"]["url"], timeout=60).delete(body["model"])
+                return self._send(200, {"ok": True})
+            except LLMError as e:
+                return self._send(500, {"error": str(e)})
+        if path == "/api/run":
+            idea = str(body.get("idea", "")).strip()
+            plats = [p for p in body.get("platforms", []) if p in PLATFORMS]
+            if body.get("stage") not in (None, "angles", "script", "copy"):
+                return self._send(400, {"error": "unknown stage"})
+            if body.get("resume") and not (OUT / Path(str(body["resume"])).name / "state.json").exists():
+                return self._send(404, {"error": "run folder not found"})
+            if (not idea and not body.get("resume")) or len(idea) > 2000 or not plats:
+                return self._send(400, {"error": "give an idea (under 2000 characters) and at least one platform"})
+            try:
+                top = max(1, min(3, int(body.get("top", 1))))
+            except (TypeError, ValueError):
+                top = 1
+            with LOCK:
+                if any(j["kind"] == "run" and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "a run is already going"})
+                jid = new_job("run")
+            threading.Thread(target=do_run, args=(jid, dict(body, idea=idea, platforms=plats, top=top)), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/make":
+            idea = str(body.get("idea", "")).strip()
+            if not body.get("demo") and (not idea or len(idea) > 2000):
+                return self._send(400, {"error": "Write your idea first (3 lines is plenty)."})
+            if not body.get("demo"):
+                nm = need_model()
+                if nm:
+                    return self._send(200, {"need_model": nm["model"], "gb": nm["est_gb"], "name": nm["name"], "no_ollama": bool(nm.get("no_ollama"))})
+            with LOCK:
+                if any(j["kind"] in ("run", "make") and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "a run is already going"})
+                jid = new_job("make")
+            threading.Thread(target=do_make, args=(jid, dict(body, idea=idea, platforms=list(PLATFORMS))), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/demo":
+            pkg = DEMO.build_package()
+            name = time.strftime("%Y%m%d-%H%M") + "-demo-storyboard"
+            write_package(OUT / name, pkg)
+            return self._send(200, {"name": name})
+        if path == "/api/storyboard/save":
+            return self._send(*save_storyboard(body))
+        if path == "/api/quit":
+            self._send(200, {"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
+            return
+        self._send(404, {"error": "not found"})
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-browser", action="store_true")
+    a = ap.parse_args(argv)
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
+    except OSError:
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    url = f"http://127.0.0.1:{srv.server_port}"
+    print(f"VentureFactory.AI Content Engine dashboard: {url}   (Ctrl+C to stop)", file=sys.stderr, flush=True)
+    if not a.no_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -29,6 +29,15 @@ ALIASES = {"small": "lite", "default": "balanced", "best": "pro"}
 MAC_USABLE = 0.60  # share of unified memory the GPU can use by default on Apple Silicon (estimate)
 
 
+def load_selected(state_dir):
+    """What the person chose in the dashboard: {'profile': id, 'eco': bool}."""
+    try:
+        import json
+        return json.loads((state_dir / "selected.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def _run(cmd):
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip()

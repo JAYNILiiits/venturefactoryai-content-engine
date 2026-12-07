@@ -3,7 +3,7 @@
   "profile": "auto",
   "url": "http://127.0.0.1:11434",
   "temperature": 0.6,
-  "num_ctx": 4096
+  "num_ctx": 3072
  },
  "research": {
   "sources": [
@@ -23,7 +23,8 @@
    "27"
   ],
   "youtube_search": false,
-  "top": 12
+  "top": 12,
+  "use_llm_queries": false
  },
  "weights": {
   "trend": 0.3,
@@ -45,5 +46,6 @@
    "copy": "youtube"
   }
  },
- "repair_rounds": 2
+ "repair_rounds": 2,
+ "angles": 4
 }

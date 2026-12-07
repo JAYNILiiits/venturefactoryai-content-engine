@@ -6,6 +6,7 @@ Local only (Ollama), no paid API.
   python content_engine.py --profile accurate "..."  force a model profile (see: python profiles.py)"""
 import argparse
 import os
+import time
 import json
 import sys
 from datetime import datetime
@@ -29,8 +30,15 @@ def repair(llm, brand, schema, obj, issues, system):
     return llm.json(system, user, schema)
 
 
-def build_video(llm, angle, brand, aspect, tag, evidence, rounds):
-    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect))
+def _prog(what):
+    """Progress callback: one updating line, e.g. 'writing script ... 640 characters'."""
+    def cb(n):
+        print(f"\r    writing {what} ... {n} characters", end="", file=sys.stderr, flush=True)
+    return cb
+
+
+def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None):
+    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script")))
     for r in range(rounds + 1):
         jobs = compose.render(script, brand, aspect, tag)
         issues = lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
@@ -43,7 +51,7 @@ def build_video(llm, angle, brand, aspect, tag, evidence, rounds):
 
 
 def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds):
-    c = compose.write_copy(llm, platform, angle, script, brand, posts)
+    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"))
     for r in range(rounds + 1):
         issues = lint.copy_issues(platform, c, brand, evidence)
         errs = [i for i in issues if i[0] == "error"]
@@ -73,6 +81,42 @@ def markdown(pkg):
     return "\n".join(L)
 
 
+def evidence_for(idea, brand, posts, res, ang=None):
+    ev = "\n".join([idea, json.dumps(brand["products"])] + [t["title"] + " " + t.get("text", "") for t in res["items"]]
+                   + [p["hook"] + " " + p["topic"] for p in posts])
+    return ev + ("\n" + ang["evidence"] if ang else "")
+
+
+def build_all_video(llm, cfg, brand, ang, plats, ev):
+    """One script for every aspect ratio (one model call), then the prompts are rendered per aspect."""
+    aspects = list(dict.fromkeys(cfg["platforms"][p]["aspect"] for p in plats)) or ["9:16"]
+    tag = lambda asp: f"{slug(ang['hook'], 24)}-{asp.replace(':', 'x')}"  # noqa: E731
+    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:])
+    vids = {aspects[0]: {"title": script["title"], "script": script, "jobs": jobs, "issues": iss}}
+    for asp in aspects[1:]:
+        sc = json.loads(json.dumps(script))
+        js = compose.render(sc, brand, asp, tag(asp))
+        vids[asp] = {"title": sc["title"], "script": sc, "jobs": js,
+                     "issues": lint.script_issues(sc, brand, ev) + [i for j in js for i in lint.prompt_issues(j)]}
+    return vids
+
+
+def write_package(d, pkg):
+    """Write package.json, package.md and video_jobs.jsonl for a run folder."""
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "package.json").write_text(json.dumps(pkg, indent=2, ensure_ascii=False), "utf-8")
+    (d / "package.md").write_text(markdown(pkg), "utf-8")
+    with open(d / "video_jobs.jsonl", "w", encoding="utf-8") as f:
+        for v in pkg["videos"].values():
+            for j in v["jobs"]:
+                f.write(json.dumps(j, ensure_ascii=False) + "\n")
+
+
+def count_errors(pkg):
+    return sum(1 for v in pkg["videos"].values() for i in v["issues"] if i[0] == "error") + \
+        sum(1 for c in pkg["copy"].values() for i in c["issues"] if i[0] == "error")
+
+
 def lower_priority():
     """Run this process at low priority so other apps stay responsive (Ollama keeps its own)."""
     try:
@@ -89,7 +133,8 @@ def prepare_model(cfg, args, hw):
     """Pick a profile, make sure its model is downloaded and loads. Falls back to lighter profiles when memory runs out.
     Returns (Ollama, profile dict)."""
     base = cfg["llm"]
-    eco = getattr(args, "eco", False)
+    sel = P.load_selected(HERE / "state")
+    eco = getattr(args, "eco", False) or bool(sel.get("eco"))
     ctx = min(base["num_ctx"], 3072) if eco else base["num_ctx"]
     threads = max(1, (os.cpu_count() or 2) // 2) if eco else None
     mk = lambda model, think: Ollama(model, base["url"], base["temperature"], ctx, think=think, num_thread=threads)  # noqa: E731
@@ -99,7 +144,7 @@ def prepare_model(cfg, args, hw):
         _ensure_pulled(llm, args.model, args.yes)
         llm.warm()
         return llm, {"id": "custom", "name": "Custom", "model": args.model, "licence": "not checked"}
-    want = P.resolve(args.profile or base.get("profile", "auto"), hw)
+    want = P.resolve(args.profile or sel.get("profile") or base.get("profile", "auto"), hw)
     if eco and not args.profile:
         want = P.eco_profile(want)
         log(f"    eco mode: lighter profile ({want}), smaller context, half the CPU threads")
@@ -163,23 +208,39 @@ def main(argv=None):
     ap.add_argument("--keep-loaded", action="store_true", help="leave the model in memory after the run")
     ap.add_argument("--render", action="store_true", help="after writing files, render the video with render.py (model is unloaded first)")
     ap.add_argument("--draft", action="store_true", help="with --render: cheapest clips, to check the look")
+    ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
+    ap.add_argument("--resume", help="a run folder created by --stage angles")
+    ap.add_argument("--angle", type=int, default=1, help="with --stage script: which angle number to use")
+    ap.add_argument("--bench", action="store_true", help="measure this computer's real speed with the chosen model and exit")
     ap.add_argument("--yes", action="store_true", help="download models without asking")
-    ap.add_argument("--setup", action="store_true", help="show hardware, choose and download a model, test it, exit")
+    ap.add_argument("--setup", action="store_true", help="open the dashboard in your browser: see this computer, choose and download a model")
+    ap.add_argument("--cli", action="store_true", help="with --setup: choose in the terminal instead of the dashboard")
     ap.add_argument("--config", default=str(HERE / "config.json"))
     ap.add_argument("--out", default=str(HERE / "out"))
     a = ap.parse_args(argv)
     cfg = json.loads(Path(a.config).read_text("utf-8"))
+    if a.setup and not a.cli and not a.profile and not a.model:
+        import dashboard
+        return dashboard.main([])
     hw = P.detect_hw(a.cpu)
     if a.eco:
         lower_priority()
     if a.setup and not a.profile and not a.model and sys.stdin.isatty() and not a.yes:
         a.profile = choose_profile_interactive(hw)
     idea = ""
-    if not a.setup:
+    state = {}
+    if a.resume:
+        rd = Path(a.resume)
+        state = json.loads((rd / "state.json").read_text("utf-8"))
+        idea = state["idea"]
+    elif not a.setup and not a.bench:
         idea = (Path(a.idea_file).read_text("utf-8") if a.idea_file else a.idea or sys.stdin.read()).strip()
         if not idea:
             ap.error("give an idea")
     brand, posts = B.load()
+    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    t0 = time.time()
+    unresolved, outdirs = 0, []
     try:
         log(f"0/5 model  ({hw['name']})")
         llm, prof = prepare_model(cfg, a, hw)
@@ -187,33 +248,78 @@ def main(argv=None):
         if a.setup:
             log("Ready. Run:  python content_engine.py \"your idea\"")
             return 0
-        log("1/5 research")
-        res = research.run(idea, cfg, llm, brand["audience"], a.offline, str(HERE / "inputs"))
-        for k, v in res["status"].items():
-            log(f"    {k}: {v}")
-        log("2/5 angles")
-        angles = score.score(ideate.run(idea, brand, posts, res["items"], llm), res["items"], posts, brand, cfg["weights"])
-        picks = angles[: a.top]
-        evidence = "\n".join([idea, json.dumps(brand["products"])] + [t["title"] + " " + t.get("text", "") for t in res["items"]]
-                             + [p["hook"] + " " + p["topic"] for p in posts])
-        plats = [p for p in a.platforms.split(",") if p in cfg["platforms"]]
-        stamp = datetime.now().strftime("%Y%m%d-%H%M")
-        pkgs = []
-        for n, ang in enumerate(picks, 1):
-            log(f"3/5 video prompts for angle {n}: {ang['hook']}")
-            ev = evidence + "\n" + ang["evidence"]
-            vids, copies = {}, {}
-            for aspect in dict.fromkeys(cfg["platforms"][p]["aspect"] for p in plats):
-                tag = f"{slug(ang['hook'], 24)}-{aspect.replace(':', 'x')}"
-                script, jobs, iss = build_video(llm, ang, brand, aspect, tag, ev, cfg["repair_rounds"])
-                vids[aspect] = {"title": script["title"], "script": script, "jobs": jobs, "issues": iss}
-            log("4/5 platform copy")
+        if a.bench:
+            r = llm.bench()
+            est = 2300 / max(r["out_tps"], 0.1) + 2500 / max(r["prompt_tps"], 0.1)
+            log(f"    speed: {r['out_tps']} tokens/s writing, {r['prompt_tps']} tokens/s reading")
+            log(f"    a full run (angles, storyboard, 3 posts) should take about {est / 60:.1f} minutes (estimate)")
+            return 0
+        plats = [p for p in (a.platforms or ",".join(state.get("platforms", ["linkedin", "reel", "short"]))).split(",") if p in cfg["platforms"]]
+        if a.resume:
+            res = json.loads((rd / "research.json").read_text("utf-8"))
+            angles = json.loads((rd / "angles.json").read_text("utf-8"))
+        else:
+            log("1/5 research")
+            res = research.run(idea, cfg, llm, brand["audience"], a.offline, str(HERE / "inputs"))
+            for k, v in res["status"].items():
+                log(f"    {k}: {v}")
+            log("2/5 angles")
+            angles = score.score(ideate.run(idea, brand, posts, res["items"], llm, cfg.get("angles", 4), progress=_prog("angles")),
+                                 res["items"], posts, brand, cfg["weights"])
+            log("")
+        if a.stage == "angles":
+            d = Path(a.out) / f"{stamp}-{slug(idea, 30)}-draft"
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "research.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), "utf-8")
+            (d / "angles.json").write_text(json.dumps(angles, indent=2, ensure_ascii=False), "utf-8")
+            (d / "state.json").write_text(json.dumps({"idea": idea, "platforms": plats, "model": prof["model"], "profile": prof["id"]}), "utf-8")
+            log(f"RUN_DIR={d}")
+            log(f"done in {time.time() - t0:.0f}s")
+            return 0
+        if a.stage == "copy":
+            pkg = json.loads((rd / "package.json").read_text("utf-8"))
+            ev = evidence_for(idea, brand, posts, res, pkg["angle"])
             for p in plats:
                 aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
-                c, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"])
-                copies[p] = {"type": ctype, "aspect": aspect, "copy": c, "issues": iss}
-            pkgs.append({"idea": idea, "angle": ang, "videos": vids, "copy": copies, "research": res,
-                         "model": prof["model"], "profile": prof["id"], "generated_at": datetime.now().isoformat(timespec="seconds")})
+                if aspect not in pkg["videos"]:
+                    continue
+                log(f"4/5 {p} copy")
+                c_, iss = build_copy(llm, ctype, pkg["angle"], pkg["videos"][aspect]["script"], brand, posts, ev, cfg["repair_rounds"])
+                pkg["copy"][p] = {"type": ctype, "aspect": aspect, "copy": c_, "issues": iss}
+                log("")
+            write_package(rd, pkg)
+            unresolved = count_errors(pkg)
+            log(f"RUN_DIR={rd}")
+        else:
+            picks = [angles[max(0, min(len(angles), a.angle) - 1)]] if a.stage == "script" else angles[: a.top]
+            for n, ang in enumerate(picks, 1):
+                ev = evidence_for(idea, brand, posts, res, ang)
+                log(f"3/5 storyboard for angle: {ang['hook']}")
+                vids = build_all_video(llm, cfg, brand, ang, plats, ev)
+                log("")
+                copies = {}
+                if a.stage != "script":
+                    log("4/5 platform copy")
+                    for p in plats:
+                        aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
+                        c_, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"])
+                        copies[p] = {"type": ctype, "aspect": aspect, "copy": c_, "issues": iss}
+                        log("")
+                pkg = {"idea": idea, "angle": ang, "videos": vids, "copy": copies, "research": res, "model": prof["model"],
+                       "profile": prof["id"], "generated_at": datetime.now().isoformat(timespec="seconds")}
+                d = rd if a.resume else Path(a.out) / f"{stamp}-{slug(idea, 30)}-{n}"
+                if not a.resume:
+                    (d).mkdir(parents=True, exist_ok=True)
+                    (d / "research.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), "utf-8")
+                    (d / "angles.json").write_text(json.dumps(angles, indent=2, ensure_ascii=False), "utf-8")
+                write_package(d, pkg)
+                (d / "state.json").write_text(json.dumps({"idea": idea, "platforms": plats, "model": prof["model"], "profile": prof["id"]}), "utf-8")
+                e = count_errors(pkg)
+                unresolved += e
+                outdirs.append(d)
+                log(f"RUN_DIR={d}  ({e} unresolved errors)")
+        tps = f", {llm.out_tokens / llm.out_seconds:.0f} tokens/s" if llm.out_seconds else ""
+        log(f"done in {time.time() - t0:.0f}s, {llm.calls} model calls{tps}")
     except LLMError as e:
         log("ERROR:", e)
         return 1
@@ -221,27 +327,12 @@ def main(argv=None):
         log("stopped")
         return 130
     finally:
-        if "llm" in locals() and not a.keep_loaded:
+        if "llm" in locals() and not a.keep_loaded and not a.stage:
             llm.unload()
-    log("5/5 writing files")
-    unresolved = 0
-    for n, pkg in enumerate(pkgs, 1):
-        d = Path(a.out) / f"{stamp}-{slug(idea, 30)}-{n}"
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "research.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), "utf-8")
-        (d / "angles.json").write_text(json.dumps(angles, indent=2, ensure_ascii=False), "utf-8")
-        (d / "package.json").write_text(json.dumps(pkg, indent=2, ensure_ascii=False), "utf-8")
-        (d / "package.md").write_text(markdown(pkg), "utf-8")
-        with open(d / "video_jobs.jsonl", "w", encoding="utf-8") as f:
-            for v in pkg["videos"].values():
-                for j in v["jobs"]:
-                    f.write(json.dumps(j, ensure_ascii=False) + "\n")
-        errs = sum(1 for v in pkg["videos"].values() for i in v["issues"] if i[0] == "error") + \
-            sum(1 for c in pkg["copy"].values() for i in c["issues"] if i[0] == "error")
-        unresolved += errs
-        log(f"    {d}  ({errs} unresolved errors)")
-        if a.render:
-            import render as R
+    if a.render:
+        import render as R
+        for d in outdirs:
+            pkg = json.loads((d / "package.json").read_text("utf-8"))
             for asp in pkg["videos"]:
                 try:
                     R.main([str(d), "--aspect", asp] + (["--draft"] if a.draft else []))

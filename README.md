@@ -19,10 +19,29 @@ curl -fsSL https://raw.githubusercontent.com/JAYNILiiits/venturefactoryai-conten
 ```
 The one-paste commands need the repo to be public. A private repo works too: clone it and run `python content_engine.py --setup`.
 
-## Run
+## Make a video from 3 lines
+Open the dashboard, type your idea in the top box, press **Make my video**. It researches, picks the best angle, writes the storyboard and posts, then renders a finished video (voice, captions, music) in 9:16 and 16:9, plays it in the page and offers a download. If the model is not on the computer it asks first and shows the size; nothing downloads on its own. **Try it without a model** uses the built-in demo storyboard.
+The video is designed motion graphics in the VentureFactory.AI look, made locally by `motion.py` (needs Pillow and ffmpeg, no GPU). It is not AI-generated footage; for that use `render.py` with a video model. Voice uses the computer's own voice (Windows speech, Mac `say`, or Kokoro if set in render.json). Quality of that voice is not measured here.
+
+## Dashboard (easiest)
+
+`dashboard.bat` (Windows) or `bash dashboard.sh` (Mac) opens a local page in your browser: this computer's memory and disk,
+the six model profiles with size, licence and a fit label, Download / Use this / Remove buttons with a progress bar, an idea box,
+and the finished posts with Copy buttons. **Nothing is downloaded until you press Download.** It listens on 127.0.0.1 only and
+needs a per-session token for every action.
+
+## Storyboard first, then video
+
+In the dashboard, **Generate storyboard** (or **Open the demo storyboard**, which needs no model) shows every scene with its action,
+setting, camera, light, narrator line, on-screen text and sound, plus the music and narrator style. Edit any field, change a scene
+to 4, 6 or 8 seconds, press **Play preview** to see the timing and hear the narration (browser voice, for pacing only), then
+**Save changes**: the brand and length checks run again and `video_jobs.jsonl` is rebuilt from your edits. The preview does not
+show the real picture. To judge the look, render 3 draft clips with `render.py --draft` and compare them with `brand/ref_*.png`.
+
+## Run (terminal)
 
 ```
-python content_engine.py --setup                  # shows this computer, lets you choose a model, downloads it
+python content_engine.py --setup                  # opens the dashboard. Add --cli to choose in the terminal instead
 python content_engine.py "Show how AI can take repetitive work off a team's plate"
 python content_engine.py "..." --profile accurate # force a profile
 python content_engine.py "..." --top 2 --platforms linkedin,reel,short

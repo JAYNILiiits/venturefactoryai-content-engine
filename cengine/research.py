@@ -24,7 +24,7 @@ def _redact(s):
     return re.sub(r"(key|access_token|token)=[^&\s'\"]+", r"\1=REDACTED", str(s))
 
 
-def _fetch(url, headers=None, timeout=15):
+def _fetch(url, headers=None, timeout=8):
     h = {"User-Agent": os.environ.get("VF_UA", UA)}
     h.update(headers or {})
     with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
@@ -34,7 +34,7 @@ def _fetch(url, headers=None, timeout=15):
 _get = _fetch  # tests replace this
 
 
-def get_text(url, headers=None, ttl=3600, retries=2, cache=True):
+def get_text(url, headers=None, ttl=3600, retries=1, cache=True):
     """GET with retry, then cache. Fresh cache is used first; a stale cache is the fallback when the network fails."""
     cdir = STATE / "cache"
     cf = cdir / (re.sub(r"[^a-z0-9]+", "_", _redact(url).lower())[-150:] + ".txt")
@@ -52,10 +52,10 @@ def get_text(url, headers=None, ttl=3600, retries=2, cache=True):
             last = e
             if e.code in (400, 401, 403, 404):  # retrying will not help
                 break
-            time.sleep(1.5 * (i + 1))
+            time.sleep(0.8 * (i + 1))
         except (urllib.error.URLError, OSError) as e:
             last = e
-            time.sleep(1.5 * (i + 1))
+            time.sleep(0.8 * (i + 1))
     if cache and cf.exists():
         return cf.read_text("utf-8")  # stale beats nothing
     raise RuntimeError(_redact(last))
@@ -257,6 +257,13 @@ QUERY_SCHEMA = {"title": "queries", "type": "object", "required": ["queries", "s
     "hashtags": {"type": "array", "maxItems": 4, "items": {"type": "string"}}}}
 
 
+def expand_fast(idea):
+    """Search terms without a model call: the most distinctive words and word pairs of the idea."""
+    toks = list(dict.fromkeys(tokens(idea)))
+    qs = [" ".join(toks[i:i + 2]) for i in range(0, min(len(toks), 8), 2)] or [idea[:40]]
+    return {"queries": qs[:4], "subreddits": [], "hashtags": [t for t in toks[:3]]}
+
+
 def expand(idea, audience, llm):
     try:
         o = llm.json("You turn a content idea into search terms for trend research. Reply with JSON only.",
@@ -306,20 +313,13 @@ def rank(items, idea_tokens, top=12):
 
 def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
     rc = cfg.get("research", {})
-    q = expand(idea, audience, llm)
+    q = expand(idea, audience, llm) if rc.get("use_llm_queries") else expand_fast(idea)
     idea_tokens = tset(idea) | tset(" ".join(q["queries"]))
     items, status = [], {}
+    tasks = []  # (name, function, needed env vars); all sources run at the same time, so research takes as long as the slowest one
 
     def go(name, fn, need=None):
-        if need and not all(os.environ.get(k) for k in need):
-            status[name] = "skipped (set " + ", ".join(need) + ")"
-            return
-        try:
-            got = fn()
-            items.extend(got)
-            status[name] = f"ok, {len(got)} items"
-        except Exception as e:  # noqa: BLE001  one bad source must not stop the run
-            status[name] = "failed: " + _redact(e)[:140]
+        tasks.append((name, fn, need))
 
     enabled = rc.get("sources", [])
     if not offline:
@@ -342,4 +342,21 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
         if "reddit" in enabled:
             go("reddit", lambda: src_reddit(q["subreddits"], q["queries"][0]))
     go("manual", lambda: src_manual(inputs_dir))
+
+    def work(t):
+        name, fn, need = t
+        if need and not all(os.environ.get(k) for k in need):
+            return name, None, "skipped (set " + ", ".join(need) + ")"
+        try:
+            got = fn()
+            return name, got, f"ok, {len(got)} items"
+        except Exception as e:  # noqa: BLE001  one bad source must not stop the run
+            return name, None, "failed: " + _redact(e)[:140]
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, len(tasks))) as ex:
+        for name, got, st in ex.map(work, tasks):
+            status[name] = st
+            if got:
+                items.extend(got)
     return {"queries": q, "status": status, "items": rank(items, idea_tokens, rc.get("top", 12))}

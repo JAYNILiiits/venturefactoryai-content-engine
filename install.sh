@@ -17,9 +17,9 @@ mkdir -p "$DEST"
 cp -R "$TMP"/venturefactoryai-content-engine-main/. "$DEST"/
 rm -rf "$TMP"
 cd "$DEST"
-chmod +x run.sh uninstall.sh
-echo "Choose a model for this Mac (Enter accepts the suggestion):"
-python3 content_engine.py --setup </dev/tty
-echo
+chmod +x run.sh dashboard.sh uninstall.sh
 echo "Installed in $DEST"
-echo "Run:  cd ~/venturefactoryai-content-engine && bash run.sh \"your raw idea\""
+echo "Opening the dashboard in your browser. Choose a model there; nothing downloads until you press Download."
+echo "Later:  cd ~/venturefactoryai-content-engine && bash dashboard.sh"
+python3 -m pip install --quiet --user pillow 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages pillow
+python3 dashboard.py

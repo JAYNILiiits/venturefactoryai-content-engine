@@ -63,10 +63,11 @@ class Ollama:
         self.think = think  # False for Qwen3 (turns reasoning off); None for models that do not take the flag
         self.num_thread, self.keep_alive = num_thread, keep_alive
         self.calls = 0
+        self.out_tokens, self.out_seconds, self.last_stats = 0, 0.0, {}
 
-    def _req(self, path, body=None, stream=False):
+    def _req(self, path, body=None, stream=False, method=None):
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(self.url + path, data=data, headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(self.url + path, data=data, headers={"Content-Type": "application/json"}, method=method)
         try:
             r = urllib.request.urlopen(req, timeout=self.timeout)
             return r if stream else json.loads(r.read().decode("utf-8"))
@@ -97,7 +98,11 @@ class Ollama:
         kw = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL}
         if os.name == "nt":
             kw["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
-        subprocess.Popen([exe, "serve"], **kw)
+        env = dict(os.environ)
+        env.setdefault("OLLAMA_FLASH_ATTENTION", "1")      # less memory and faster attention where the GPU supports it
+        env.setdefault("OLLAMA_KV_CACHE_TYPE", "q8_0")     # half-size context cache
+        env.setdefault("OLLAMA_MAX_LOADED_MODELS", "1")
+        subprocess.Popen([exe, "serve"], env=env, **kw)
         for _ in range(wait):
             time.sleep(1)
             if self.reachable():
@@ -149,6 +154,15 @@ class Ollama:
         except LLMError:
             pass
 
+    def delete(self, model):
+        self._req("/api/delete", {"model": model}, method="DELETE")
+        try:
+            f = STATE / "pulled.json"
+            have = json.loads(f.read_text("utf-8")) if f.exists() else []
+            f.write_text(json.dumps([m for m in have if m != model]), "utf-8")
+        except OSError:
+            pass
+
     def warm(self):
         """Load the model into memory now, so an out-of-memory failure shows up before any real work."""
         body = {"model": self.model, "stream": False, "keep_alive": self.keep_alive,
@@ -158,17 +172,59 @@ class Ollama:
             body["think"] = self.think
         self._req("/api/chat", body)
 
-    def json(self, system, user, schema, retries=2):
+    def _chat_stream(self, body, progress=None):
+        """Stream a chat reply. Returns (text, stats). progress(chars_so_far) is called as text arrives."""
+        parts, stats, n = [], {}, 0
+        with self._req("/api/chat", dict(body, stream=True), stream=True) as r:
+            for line in r:
+                if not line.strip():
+                    continue
+                d = json.loads(line)
+                if d.get("error"):
+                    err = LLMError(f"Ollama said: {str(d['error'])[:300]}")
+                    err.oom = bool(OOM.search(str(d["error"])))
+                    raise err
+                parts.append(d.get("message", {}).get("content", ""))
+                n += 1
+                if progress and n % 6 == 0:
+                    progress(sum(len(p) for p in parts))
+                if d.get("done"):
+                    stats = {k: d.get(k) for k in ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration", "done_reason")}
+        if progress:
+            progress(sum(len(p) for p in parts))
+        return "".join(parts), stats
+
+    def bench(self):
+        """Measure real speed on this computer: output tokens per second and prompt tokens per second."""
+        body = {"model": self.model, "stream": False, "keep_alive": self.keep_alive,
+                "options": self._opts(num_predict=100, temperature=0.2),
+                "messages": [{"role": "user", "content": "Describe a stack of white paper cards on a steel tray in plain words. " * 6}]}
+        if self.think is not None:
+            body["think"] = self.think
+        d = self._req("/api/chat", body)
+        out = (d.get("eval_count") or 0) / max((d.get("eval_duration") or 1) / 1e9, 1e-9)
+        pre = (d.get("prompt_eval_count") or 0) / max((d.get("prompt_eval_duration") or 1) / 1e9, 1e-9)
+        return {"out_tps": round(out, 1), "prompt_tps": round(pre, 1)}
+
+    def json(self, system, user, schema, retries=2, max_tokens=None, progress=None):
         err = None
         prompt = user
+        cap = max_tokens
         for _ in range(retries + 1):
-            body = {"model": self.model, "stream": False, "format": schema, "keep_alive": self.keep_alive,
-                    "options": self._opts(temperature=self.temperature),
-                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+            body = {"model": self.model, "format": schema, "keep_alive": self.keep_alive,
+                    "options": self._opts(temperature=self.temperature, **({"num_predict": cap} if cap else {})),
+                    "messages": [{"role": "system", "content": system},
+                                 {"role": "user", "content": prompt + ("\n/no_think" if self.think is False else "")}]}
             if self.think is not None:
                 body["think"] = self.think
             self.calls += 1
-            txt = self._req("/api/chat", body).get("message", {}).get("content", "")
+            txt, st = self._chat_stream(body, progress)
+            self.last_stats = st
+            if st.get("eval_count") and st.get("eval_duration"):
+                self.out_tokens += st["eval_count"]
+                self.out_seconds += st["eval_duration"] / 1e9
+            if st.get("done_reason") == "length" and cap:
+                cap *= 2  # the reply was cut off by the token cap: allow more on the retry
             try:
                 obj = json.loads(txt)
             except ValueError:

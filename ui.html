@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VentureFactory.AI Content Engine</title>
+<style>
+:root{--ink:#1f2933;--slate:#58656f;--line:#dfe4e8;--bg:#f4f6f8;--card:#fff;--yellow:#f5c400;--ok:#2f7d4f;--warn:#a86a00;--bad:#b3392f}
+*{box-sizing:border-box}html{overflow-x:hidden}body{margin:0;overflow-x:hidden;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:18px 28px;position:relative}
+header:after{content:"";position:absolute;left:0;bottom:-1px;height:3px;width:120px;background:var(--yellow)}
+h1{font-size:20px;margin:0}h1 span{color:var(--slate);font-weight:400}
+main{max-width:1060px;margin:0 auto;padding:24px 20px 60px}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate);margin:30px 0 12px}
+.strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pill{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px;color:var(--slate)}
+.pill b{color:var(--ink);font-weight:600}.good{color:var(--ok)!important}.badc{color:var(--bad)!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.card{min-width:0;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.card h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--slate);white-space:nowrap}
+.tag.sug{background:var(--yellow);border-color:var(--yellow);color:#000;font-weight:600}.tag.tight{color:var(--warn);border-color:var(--warn)}.tag.no{color:var(--bad);border-color:var(--bad)}
+.meta{font-size:13px;color:var(--slate)}.model{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;align-items:center}
+button{font:inherit;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:7px 14px;cursor:pointer}
+button.ghost{background:#fff;color:var(--ink);border-color:var(--line)}button.ghost:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}button.danger{background:#fff;color:var(--bad);border-color:var(--bad)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;width:100%}.bar i{display:block;height:100%;background:var(--yellow);width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+textarea,select{width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}label.chk{display:inline-flex;gap:6px;align-items:center;margin-right:16px;font-size:14px}
+.log{background:#111820;color:#cfd8dc;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+.copy{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;background:#fff}.copy h4{margin:0 0 6px;font-size:13px;color:var(--slate);display:flex;justify-content:space-between}
+.copy pre{margin:0;white-space:pre-wrap;font:inherit}
+.note{font-size:13px;color:var(--slate)}.err{color:var(--bad)}.fix{font-size:13px;background:#fdf1ef;border:1px solid #f0c9c4;border-radius:8px;padding:8px 10px;color:#7a2a22;overflow-wrap:anywhere}
+.banner{background:#fff8dc;border:1px solid #ecd36a;border-radius:10px;padding:10px 14px;margin:14px 0;font-size:14px}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.chip{font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;color:var(--ink)}.chip:hover{border-color:var(--ink)}
+.sbhead{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tabs{display:flex;gap:6px}.tab{padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:13px}.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tl{display:flex;height:26px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin:10px 0}.tl div{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--slate);background:#fff;border-right:1px solid var(--line);transition:background .2s}.tl div.on{background:var(--yellow);color:#000;font-weight:600}
+.sbwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}@media(max-width:900px){.sbwrap{grid-template-columns:1fr}}
+.scene{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff}.scene.on{border-color:var(--ink)}
+.scene h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fg label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--slate);display:block}.fg textarea{min-height:56px;font-size:13px;padding:7px}.fg .full{grid-column:1/-1}
+.cnt{float:right;text-transform:none;letter-spacing:0}.cnt.bad{color:var(--bad);font-weight:600}
+details.pr summary{cursor:pointer;font-size:12px;color:var(--slate);margin-top:8px}details.pr pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:8px;border-radius:6px;margin:6px 0 0}
+.stage{position:sticky;top:12px}.screen{background:linear-gradient(160deg,#eef1f4,#d9dfe4);border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;padding:16px}
+.screen.v{aspect-ratio:9/16;max-width:250px}.screen.h{aspect-ratio:16/9;width:100%}
+.screen .top{font-size:11px;color:var(--slate);display:flex;justify-content:space-between}.screen .mid{text-align:center}
+.screen .big{font-size:20px;font-weight:700;line-height:1.2;color:var(--ink)}.screen.h .big{font-size:22px}
+.screen .vis{font-size:11px;color:var(--slate);font-style:italic;margin-top:10px}.screen .cap{font-size:12px;background:rgba(255,255,255,.75);border-radius:6px;padding:6px 8px;color:var(--ink);min-height:34px}
+.screen .glow{position:absolute;left:0;bottom:62px;height:3px;width:0;background:var(--yellow);box-shadow:0 0 10px 2px rgba(245,196,0,.7)}
+.iss{font-size:13px;margin-top:8px}.iss div{padding:4px 8px;border-radius:6px;margin-top:4px;background:#fdf1ef;color:#7a2a22}.iss .okk{background:#eef7f1;color:var(--ok)}
+.mus{font-size:12px;color:var(--slate);margin-top:8px}
+.mk{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:22px;border-top:3px solid var(--yellow)}
+.mk h2{margin:0 0 4px;font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink)}.mk textarea{min-height:110px;font-size:16px;margin-top:12px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 6px}.steps span{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--slate)}.steps span.on{background:var(--yellow);border-color:var(--yellow);color:#000;font-weight:600}.steps span.dn{color:var(--ok);border-color:var(--ok)}
+.vids{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;align-items:flex-start}.vids figure{margin:0;display:flex;flex-direction:column;gap:6px}.vids video{border-radius:10px;background:#111;max-height:520px;max-width:100%}.vids video.h{width:520px}
+.vids a{font-size:13px;color:var(--ink)}
+details.adv{margin-top:8px}details.adv>summary{cursor:pointer;font-size:14px;color:var(--slate);padding:8px 0}
+footer{margin-top:36px;display:flex;justify-content:space-between;color:var(--slate);font-size:13px}
+</style></head><body>
+<header><h1>VentureFactory.AI <span>Content Engine</span></h1><div class="strip" id="hw"></div></header>
+<main>
+<div id="banner"></div>
+<section class="mk" id="mk"><h2>Make my video</h2><div class="note">Type your idea in about 3 lines. You get a finished video (voice, captions, music) plus LinkedIn, Instagram and YouTube posts.</div>
+<textarea id="mkidea" placeholder="Example: Small teams lose hours every week to the same repetitive tasks. Agents can take the predictable part. People keep the judgment."></textarea>
+<div class="row" style="margin-top:12px"><button id="mkgo">Make my video</button><button class="ghost" id="mkdemo">Try it without a model (demo)</button><label class="chk" style="margin:0"><input type="checkbox" id="mkfast"> Fast draft (smaller video)</label><span class="note" id="mkstat"></span></div>
+<div id="mkneed"></div>
+<div class="steps" id="mksteps" style="display:none"></div><div class="bar" id="mkbar" style="display:none"><i></i></div>
+<div class="vids" id="mkvids"></div><div id="mkposts"></div></section>
+<details class="adv" id="adv"><summary>Advanced: choose the model, pick angles, edit the storyboard scene by scene</summary>
+
+<h2>1 &nbsp;Choose a model</h2>
+<div class="row" style="margin:-4px 0 10px"><button class="ghost" id="net">Check connection to the download server</button><span class="note" id="netres"></span></div>
+<p class="note" style="margin-top:-4px">Nothing downloads until you press Download. All models are Apache-2.0. Sizes are the download size; the fit label is an estimate for this computer.</p>
+<div class="grid" id="models"></div>
+<div style="margin-top:12px"><label class="chk"><input type="checkbox" id="eco"> Eco mode: lighter model, smaller context, half the CPU, so the computer stays free for other work</label></div>
+
+<h2>2 &nbsp;Run an idea</h2>
+<div class="panel">
+  <textarea id="idea" placeholder="Your raw idea, in your own words."></textarea>
+  <div class="chips" id="chips"><span class="note" style="align-self:center">Try an example:</span></div>
+  <div style="margin-top:10px">
+    <label class="chk"><input type="checkbox" class="pf" value="linkedin" checked> LinkedIn (16:9)</label>
+    <label class="chk"><input type="checkbox" class="pf" value="reel" checked> Instagram Reel (9:16)</label>
+    <label class="chk"><input type="checkbox" class="pf" value="short" checked> YouTube Short (9:16)</label>
+  </div>
+  <div style="margin-top:8px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+    <label>Angles to produce <select id="top" style="width:auto"><option>1</option><option>2</option><option>3</option></select></label>
+    <label class="chk"><input type="checkbox" id="offline"> Offline (skip trend sources)</label>
+    <label class="chk"><input type="checkbox" id="render"> Also render video (needs a video tool set up)</label>
+  </div>
+  <div class="row" style="margin-top:12px"><button id="angles">1. Find angles</button><button class="ghost" id="go">Generate everything</button><button class="ghost" id="demo">Open the demo storyboard (no model needed)</button><span class="note" id="runstat"></span></div>
+  <div class="bar" id="runbar" style="display:none;margin-top:10px"><i></i></div>
+  <div class="log" id="log" style="display:none"></div>
+  <div id="angcards"></div>
+</div>
+
+<h2>3 &nbsp;Storyboard</h2>
+<div class="panel" id="sbpanel"><div class="note">Generate an idea or open the demo storyboard. Then edit any scene, press Play to see the timing and hear the voiceover, and Save to rebuild the video prompts.</div></div>
+
+<h2>4 &nbsp;Results</h2>
+<div class="panel"><div class="row" style="margin:0 0 6px"><select id="runs" style="max-width:520px"></select></div><div id="result" class="note">No runs yet.</div></div>
+
+</details>
+<footer><span>Runs only on this computer. To remove everything: run uninstall.ps1 (Windows) or uninstall.sh (Mac).</span><button class="ghost" id="quit">Quit dashboard</button></footer>
+</main>
+<script>
+const T="__TOKEN__";let S=null,runJob=null,pullJob=null,timer=null;
+const $=s=>document.querySelector(s);
+const api=(p,b)=>fetch(p,b===undefined?{headers:{"X-Token":T}}:{method:"POST",headers:{"X-Token":T,"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function fitTag(p){if(p.suggested)return'<span class="tag sug">Suggested for this computer</span>';
+ return p.fit==="ok"?'<span class="tag">Fits</span>':p.fit==="tight"?'<span class="tag tight">Tight fit</span>':'<span class="tag no">'+(S.hw.kind==="cpu"?"Needs a GPU":"Too large here")+'</span>'}
+function render(){
+ const h=S.hw;
+ $("#hw").innerHTML=`<span class="pill"><b>${esc(h.name)}</b></span>`+(h.mb?`<span class="pill">about <b>${(h.mb/1024).toFixed(1)} GB</b> usable for a model</span>`:'<span class="pill">no GPU: CPU only</span>')+
+  `<span class="pill">disk free <b>${S.free_gb} GB</b></span><span class="pill">Ollama <b class="${S.ollama_running?"good":"badc"}">${S.ollama_running?"running":S.ollama_installed?"installed, not running":"not installed"}</b></span>`;
+ let b="";if(!S.ollama_installed)b='<div class="banner">Ollama is not installed. It runs the model on this computer. Windows: <b>winget install Ollama.Ollama</b> &nbsp; Mac: <b>brew install ollama</b>. Then reload this page.</div>';
+ else if(!S.profiles.some(p=>p.installed))b='<div class="banner">No model downloaded yet. Pick one below and press Download.</div>';
+ $("#banner").innerHTML=b;
+ const chosen=S.selected||S.suggested;
+ $("#models").innerHTML=S.profiles.map(p=>{
+  const j=pullJob&&S.jobs[pullJob]&&S.jobs[pullJob].model===p.model?S.jobs[pullJob]:null;
+  const busy=Object.values(S.jobs).some(x=>x.kind==="pull"&&x.status==="running");
+  const mine=pullJob&&window._pullModel===p.model&&S.jobs[pullJob];
+  return `<div class="card ${chosen===p.id?"sel":""}"><h3>${esc(p.name)} ${fitTag(p)}</h3>
+  <div class="model">${esc(p.model)} &middot; ${p.gb.toFixed(1)} GB</div><div class="meta">${esc(p.blurb)}</div><div class="meta">${esc(p.licence)}</div>
+  ${p.speed?`<div class="meta"><b>Measured here:</b> ${p.speed.out_tps} tokens/s &middot; a full run takes about ${p.speed.full_run_min} min</div>`:""}
+  ${mine&&mine.status==="running"?`<div class="bar"><i style="width:${mine.pct}%"></i></div><div class="meta">${esc(mine.text)}</div>`:""}
+  ${mine&&mine.status==="error"?`<div class="fix">${esc(mine.text)}</div>`:""}
+  <div class="row">
+   ${p.installed?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">Installed</span>':`<button data-pull="${p.model}" ${busy||!S.ollama_installed?"disabled":""}>${mine&&mine.status==="error"?"Try again":"Download"} ${p.gb.toFixed(1)} GB</button>`}
+   <button class="ghost" data-sel="${p.id}" ${p.installed?"":"disabled"}>${chosen===p.id?"Selected":"Use this"}</button>
+   ${p.installed?`<button class="ghost" data-bench="${p.model}" ${busy?"disabled":""}>Test speed</button><button class="ghost danger" data-rm="${p.model}">Remove</button>`:""}
+  </div></div>`}).join("");
+ $("#eco").checked=S.eco;
+ const sel=$("#runs"),cur=sel.value;sel.innerHTML=S.runs.length?S.runs.map(r=>`<option>${esc(r)}</option>`).join(""):"<option>(none)</option>";
+ if(cur&&S.runs.includes(cur))sel.value=cur;
+}
+async function refresh(){S=await api("/api/state");render();
+ const active=Object.values(S.jobs).some(j=>j.status==="running");
+ if(active&&!timer)timer=setInterval(poll,1200);if(!active&&timer){clearInterval(timer);timer=null}}
+async function poll(){await refresh();if(runJob){const j=await api("/api/job/"+runJob);
+  $("#runbar").style.display="block";$("#runbar i").style.width=(j.status==="running"?40:100)+"%";
+  const lg=$("#log");lg.style.display="block";lg.textContent=(j.log||[]).join("\n");lg.scrollTop=lg.scrollHeight;
+  $("#runstat").textContent=j.status==="running"?"Working... "+(j.text||""):j.status==="done"?"Finished.":"Stopped: "+(j.text||"");
+  $("#go").disabled=j.status==="running";
+  if(j.status!=="running"){runJob=null;$("#go").disabled=$("#angles").disabled=false;await refresh();const st=(window._rs||{}).stage;
+   if(j.status==="done"){if(st==="angles"&&j.dir)showAngles(j.dir);else if(S.runs.length){const n=j.dir&&S.runs.includes(j.dir)?j.dir:S.runs[0];$("#runs").value=n;await loadRun();if(st==="script")$("#sbpanel").scrollIntoView({behavior:"smooth"})}}}}}
+document.addEventListener("click",async e=>{
+ const d=e.target.dataset;
+ if(d.pull){window._pullModel=d.pull;const r=await api("/api/pull",{model:d.pull});if(r.job){$("#netres").textContent="";pullJob=r.job;S.jobs[r.job]={kind:"pull",status:"running",text:"starting",pct:0};render();await refresh();timer=timer||setInterval(poll,1200)}else alert(r.error)}
+ if(d.sel){await api("/api/select",{profile:d.sel,eco:$("#eco").checked});refresh()}
+ if(d.rm&&confirm("Remove "+d.rm+" from this computer? You can download it again later.")){const r=await api("/api/remove",{model:d.rm});if(r.error)alert(r.error);refresh()}
+});
+async function checkNet(){const el=$("#netres");el.className="note";el.textContent="Checking...";const r=await api("/api/net");
+ el.innerHTML=r.https?'<b class="good">Connected.</b> The download server answers.':r.dns?'<b class="badc">Found the server but cannot connect.</b> '+esc(r.detail||"A firewall, proxy or VPN may be blocking it."):'<b class="badc">Cannot find registry.ollama.ai.</b> This computer has no working internet or DNS. Turn off VPN or proxy, or set DNS to 1.1.1.1 / 8.8.8.8, then check again.'}
+$("#net").onclick=checkNet;
+$("#eco").onchange=async()=>{await api("/api/select",{profile:S.selected||"auto",eco:$("#eco").checked});refresh()};
+async function startRun(body){
+ const plats=[...document.querySelectorAll(".pf:checked")].map(x=>x.value);
+ const r=await api("/api/run",Object.assign({idea:$("#idea").value,platforms:plats,top:+$("#top").value,eco:$("#eco").checked,offline:$("#offline").checked,render:$("#render").checked},body));
+ if(r.job){window._rs=body;runJob=r.job;$("#go").disabled=$("#angles").disabled=true;$("#log").textContent="";$("#runstat").className="note";timer=timer||setInterval(poll,1200);poll()}else{$("#runstat").textContent=r.error;$("#runstat").className="note err"}}
+$("#go").onclick=()=>startRun({});
+$("#angles").onclick=()=>{$("#angcards").innerHTML="";startRun({stage:"angles"})};
+async function showAngles(name){const r=await api("/api/angles/"+encodeURIComponent(name));if(r.error)return;window._draft=name;
+ $("#angcards").innerHTML='<h2 style="margin-top:18px">Pick an angle</h2><div class="grid">'+r.angles.map((a,i)=>`<div class="card"><h3>${i+1}. ${esc(a.hook)}</h3><div class="meta">${esc(a.point)}</div><div class="meta"><b>Takeaway:</b> ${esc(a.takeaway)}</div><div class="meta">${esc(a.format)}${a.scores&&a.scores.total!==undefined?" &middot; score "+Number(a.scores.total).toFixed(2):""}</div><div class="row"><button data-angle="${i+1}">Write storyboard</button></div></div>`).join("")+'</div>'}
+document.addEventListener("click",e=>{const d=e.target.dataset;
+ if(d.angle&&window._draft){startRun({stage:"script",resume:window._draft,angle:+d.angle})}
+ if(d.copyp&&SB){startRun({stage:"copy",resume:SB.name,platforms:[d.copyp]})}
+ if(d.bench){api("/api/bench",{model:d.bench}).then(r=>{if(r.job){pullJob=r.job;window._pullModel=d.bench;timer=timer||setInterval(poll,1200);refresh()}else alert(r.error)})}});
+async function loadRun(){const n=$("#runs").value;if(!n||n==="(none)")return;const r=await api("/api/package/"+encodeURIComponent(n));if(r.error){$("#result").textContent=r.error;return}
+ const pk=r.package,a=pk.angle||{};stopPlay();const asp0=Object.keys(pk.videos||{})[0];SB=asp0?{name:n,pkg:pk,brand:r.brand,aspect:asp0,shots:JSON.parse(JSON.stringify(pk.videos[asp0].script.shots))}:null;sbRender();let h=`<div style="margin-top:8px"><b>Hook:</b> ${esc(a.hook||"")}<br><span class="note">Model: ${esc(pk.model||"")} (${esc(pk.profile||"")}) &middot; folder: ${esc(r.dir)}</span></div>`;
+ for(const [k,c] of Object.entries(pk.copy||{})){const text=typeof c.copy==="object"?Object.entries(c.copy).map(([x,y])=>x+": "+(Array.isArray(y)?y.join(" "):y)).join("\n\n"):c.copy;
+  h+=`<div class="copy"><h4><span>${esc(k)} copy</span><button class="ghost" data-copy="${esc(k)}">Copy</button></h4><pre id="c-${esc(k)}">${esc(text)}</pre></div>`}
+ const miss=["linkedin","reel","short"].filter(p=>!(pk.copy||{})[p]);if(miss.length)h+=`<div class="row" style="margin-top:10px"><span class="note">Not written yet:</span>${miss.map(p=>`<button class="ghost" data-copyp="${p}">Write ${p==="linkedin"?"LinkedIn":p==="reel"?"Instagram":"YouTube"} copy</button>`).join("")}</div>`;
+ const vids=pk.videos||{};h+=`<div class="copy"><h4><span>Video prompts</span></h4><pre>`+Object.entries(vids).map(([asp,v])=>asp+" - "+v.title+": "+v.jobs.length+" shots, "+v.jobs.reduce((s,j)=>s+j.duration_seconds,0)+" s").join("\n")+`\n\nHand video_jobs.jsonl in that folder to your video agent.</pre></div>`;
+ $("#result").innerHTML=h}
+$("#runs").onchange=loadRun;
+document.addEventListener("click",e=>{if(e.target.dataset.copy){navigator.clipboard.writeText($("#c-"+e.target.dataset.copy).textContent);e.target.textContent="Copied";setTimeout(()=>e.target.textContent="Copy",1200)}});
+$("#quit").onclick=async()=>{await api("/api/quit",{});document.body.innerHTML='<p style="padding:40px">Dashboard stopped. You can close this tab.</p>'};
+
+const EXAMPLES=["Most teams lose their best hours to small repeated tasks. AI can take those over so people keep the judgment.",
+ "People think AI will replace whole jobs. In practice it takes over tasks, and the job changes shape.",
+ "A new hire spends the first month asking where things are. An AI assistant can answer that so the team does not have to."];
+$("#chips").insertAdjacentHTML("beforeend",EXAMPLES.map((t,i)=>`<span class="chip" data-ex="${i}">Example ${i+1}</span>`).join(""));
+document.addEventListener("click",e=>{if(e.target.dataset.ex!==undefined){$("#idea").value=EXAMPLES[+e.target.dataset.ex]}});
+$("#demo").onclick=async()=>{const r=await api("/api/demo",{});await refresh();$("#runs").value=r.name;await loadRun();$("#sbpanel").scrollIntoView({behavior:"smooth"})};
+
+let SB=null,playT=null,cur=-1;
+const FLD=[["subject_action","What we see (action)"],["setting","Setting"],["camera","Camera"],["lighting","Light"],["voiceover","Voice (narrator)",1],["on_screen_text","On-screen text (added in edit)",1],["sfx","Sound effects",1]];
+const wc=s=>(s.trim().match(/\S+/g)||[]).length;
+function sbRender(){
+ if(!SB){return}
+ const v=SB.pkg.videos[SB.aspect],sh=SB.shots,total=sh.reduce((a,s)=>a+s.seconds,0),wps=SB.brand.wps;
+ const tabs=Object.keys(SB.pkg.videos).map(a=>`<span class="tab ${a===SB.aspect?"on":""}" data-asp="${a}">${a}</span>`).join("");
+ const tl=sh.map((s,i)=>`<div style="flex:${s.seconds}" class="${i===cur?"on":""}">${i+1} &middot; ${s.seconds}s</div>`).join("");
+ const scenes=sh.map((s,i)=>{const cap=Math.floor(s.seconds*wps);
+  return `<div class="scene ${i===cur?"on":""}" id="sc${i}"><h4><span>Scene ${i+1} &middot; ${s.beat}</span><span class="note">length <select data-sec="${i}" style="width:auto;padding:3px">${[4,6,8].map(x=>`<option ${x===s.seconds?"selected":""}>${x}</option>`).join("")}</select> s</span></h4>
+  <div class="fg">${FLD.map(([k,l,half])=>`<div class="${half?"":"full"}"><label>${l}${k==="voiceover"?`<span class="cnt ${wc(s[k])>cap?"bad":""}" id="n${i}">${wc(s[k])}/${cap} words</span>`:k==="on_screen_text"?`<span class="cnt ${wc(s[k])>6?"bad":""}" id="t${i}">${wc(s[k])}/6 words</span>`:""}</label><textarea data-f="${k}" data-i="${i}">${esc(s[k])}</textarea></div>`).join("")}</div>
+  <details class="pr"><summary>Prompt sent to the video model</summary><pre>${esc((v.jobs[i]||{}).prompt||"")}</pre></details></div>`}).join("");
+ const iss=v.issues.length?v.issues.map(x=>`<div>${esc(x[1])}: ${esc(x[2])}</div>`).join(""):'<div class="okk">All brand and length checks pass.</div>';
+ const vert=SB.aspect==="9:16";
+ $("#sbpanel").innerHTML=`<div class="sbhead"><div class="tabs">${tabs}</div><div class="note">${esc(v.title)} &middot; <b>${total} s</b> total &middot; ${sh.length} scenes</div></div><div class="tl">${tl}</div>
+ <div class="sbwrap"><div>${scenes}<div class="row"><button id="sbsave">Save changes and rebuild prompts</button><button class="ghost" id="copyall">Copy all prompts</button><span class="note" id="sbmsg"></span></div><div class="iss" id="sbiss">${iss}</div></div>
+ <div class="stage"><div class="screen ${vert?"v":"h"}" id="screen"><div class="top"><span id="sctop">Press Play</span><span>${SB.aspect}</span></div><div class="mid"><div class="big" id="scbig"></div><div class="vis" id="scvis"></div></div><div class="cap" id="sccap"></div><div class="glow" id="glow"></div></div>
+ <div class="row" style="justify-content:center;margin-top:10px"><button id="play">Play preview</button><label class="chk" style="margin:0"><input type="checkbox" id="speak" checked> voice</label></div>
+ <div class="mus">Music: ${esc(SB.brand.music)}<br>Narrator: ${esc(SB.brand.narrator)}<br>This preview shows timing, words and order only. The real picture comes from the video model, so render 3 draft clips to judge the look.</div></div></div>`;
+}
+function stopPlay(){clearTimeout(playT);playT=null;try{speechSynthesis.cancel()}catch(e){}cur=-1;const b=$("#play");if(b)b.textContent="Play preview"}
+function playScene(i){const sh=SB.shots;if(i>=sh.length){stopPlay();sbRender();return}cur=i;const s=sh[i];
+ document.querySelectorAll(".tl div").forEach((d,k)=>d.classList.toggle("on",k===i));document.querySelectorAll(".scene").forEach((d,k)=>d.classList.toggle("on",k===i));
+ $("#sctop").textContent=`Scene ${i+1}/${sh.length} \u00b7 ${s.beat}`;$("#scbig").textContent=s.on_screen_text;$("#scvis").textContent=s.subject_action;$("#sccap").textContent=s.voiceover;
+ const g=$("#glow");g.style.transition="none";g.style.width="0";requestAnimationFrame(()=>{g.style.transition=`width ${s.seconds}s linear`;g.style.width="100%"});
+ if($("#speak").checked&&s.voiceover&&"speechSynthesis" in window){const u=new SpeechSynthesisUtterance(s.voiceover);u.rate=Math.min(1.4,Math.max(.8,wc(s.voiceover)/(s.seconds*2.3)));speechSynthesis.speak(u)}
+ playT=setTimeout(()=>playScene(i+1),s.seconds*1000)}
+document.addEventListener("click",async e=>{const t=e.target;
+ if(t.id==="play"){if(playT){stopPlay();sbRender();return}$("#play").textContent="Stop";playScene(0)}
+ if(t.dataset.asp&&SB){stopPlay();SB.aspect=t.dataset.asp;SB.shots=JSON.parse(JSON.stringify(SB.pkg.videos[SB.aspect].script.shots));sbRender()}
+ if(t.id==="copyall"){const v=SB.pkg.videos[SB.aspect];const txt=v.jobs.map((j,i)=>`SCENE ${i+1} (${j.duration_seconds}s, ${j.aspect_ratio})\nPROMPT: ${j.prompt.split(" Audio:")[0]}\nNEGATIVE: ${j.negative_prompt}\nVOICEOVER: ${j.post.voiceover}\nON-SCREEN TEXT: ${j.post.on_screen_text}`).join("\n\n");
+  await navigator.clipboard.writeText(txt);t.textContent="Copied";setTimeout(()=>t.textContent="Copy all prompts",1400)}
+ if(t.id==="sbsave"){$("#sbmsg").textContent="Saving...";const r=await api("/api/storyboard/save",{name:SB.name,aspect:SB.aspect,script:{title:SB.pkg.videos[SB.aspect].title,shots:SB.shots}});
+  if(r.error){$("#sbmsg").textContent=r.error;return}SB.pkg.videos[SB.aspect].jobs=r.jobs;SB.pkg.videos[SB.aspect].issues=r.issues;SB.pkg.videos[SB.aspect].script={title:SB.pkg.videos[SB.aspect].title,shots:JSON.parse(JSON.stringify(SB.shots))};sbRender();$("#sbmsg").textContent="Saved. video_jobs.jsonl rebuilt."}});
+document.addEventListener("input",e=>{const t=e.target;if(!SB)return;
+ if(t.dataset.f){const i=+t.dataset.i,s=SB.shots[i];s[t.dataset.f]=t.value;
+  if(t.dataset.f==="voiceover"){const c=Math.floor(s.seconds*SB.brand.wps),n=wc(t.value),el=$("#n"+i);el.textContent=n+"/"+c+" words";el.classList.toggle("bad",n>c)}
+  if(t.dataset.f==="on_screen_text"){const n=wc(t.value),el=$("#t"+i);el.textContent=n+"/6 words";el.classList.toggle("bad",n>6)}}});
+document.addEventListener("change",e=>{const t=e.target;if(SB&&t.dataset.sec!==undefined){SB.shots[+t.dataset.sec].seconds=+t.value;sbRender()}});
+refresh().then(()=>{if(S.runs.length)loadRun()});
+
+const STEPS=["Reading the trends","Finding the best angle","Writing the storyboard","Writing the posts","Checking the brand rules","Making the 9:16 video","Making the 16:9 video"];
+let mkJob=null,mkT=null;
+async function mkStart(demo){$("#mkneed").innerHTML="";$("#mkvids").innerHTML=$("#mkposts").innerHTML="";
+ const r=await api("/api/make",{idea:$("#mkidea").value,demo:!!demo,draft:$("#mkfast").checked,eco:$("#eco")?$("#eco").checked:false});
+ if(r.error){$("#mkstat").textContent=r.error;$("#mkstat").className="note err";return}
+ if(r.need_model){$("#mkneed").innerHTML=r.no_ollama?'<div class="banner">Ollama is not installed yet. Run install.ps1 / install.sh once, then try again.</div>':'<div class="banner"><b>One-time download needed.</b> The '+esc(r.name)+' model ('+esc(r.need_model)+', about '+r.gb+' GB) is not on this computer yet. <button id="mkdl" data-model="'+esc(r.need_model)+'" style="margin-left:8px">Download '+r.gb+' GB</button> <button class="ghost" onclick="$(\'#adv\').open=true;$(\'#models\').scrollIntoView()">Choose a different model</button></div>';return}
+ mkJob=r.job;$("#mkgo").disabled=$("#mkdemo").disabled=true;$("#mkstat").className="note";$("#mksteps").style.display=$("#mkbar").style.display="flex";$("#mkbar").style.display="block";mkT=setInterval(mkPoll,900);mkPoll()}
+async function mkPoll(){const j=await api("/api/job/"+mkJob);const i=STEPS.indexOf(j.step);
+ $("#mksteps").innerHTML=STEPS.map((x,k)=>`<span class="${j.status==="done"||k<i?"dn":k===i?"on":""}">${esc(x.replace("Making the ","Video "))}</span>`).join("");
+ $("#mkbar i").style.width=(j.pct||3)+"%";$("#mkstat").textContent=j.status==="running"?(j.step||"Working")+"...":"";
+ if(j.status==="running")return;clearInterval(mkT);$("#mkgo").disabled=$("#mkdemo").disabled=false;
+ if(j.status!=="done"){$("#mkstat").textContent="Stopped: "+(j.text||"");$("#mkstat").className="note err";return}
+ $("#mkstat").textContent="Done.";const base="/media/"+encodeURIComponent(j.dir)+"/";
+ $("#mkvids").innerHTML=(j.videos||[]).map(v=>`<figure><video controls playsinline class="${v.aspect==="16:9"?"h":""}" src="${base+v.file}?t=${T}"></video><a href="${base+v.file}?t=${T}&dl=1" download>Download ${v.aspect} video</a></figure>`).join("");
+ const r=await api("/api/package/"+encodeURIComponent(j.dir));const cp=(r.package||{}).copy||{};
+ const lab={linkedin:"LinkedIn",reel:"Instagram",short:"YouTube"};
+ $("#mkposts").innerHTML=Object.entries(cp).map(([k,c])=>{const t=typeof c.copy==="object"?Object.entries(c.copy).map(([x,y])=>x+": "+(Array.isArray(y)?y.join(" "):y)).join("\n\n"):c.copy;return `<div class="copy"><h4><span>${esc(lab[k]||k)} post</span><button class="ghost" data-mkcopy="${esc(k)}">Copy</button></h4><pre id="mk-${esc(k)}">${esc(t)}</pre></div>`}).join("");
+ refresh();const rs=$("#runs");if(rs){rs.value=j.dir}}
+$("#mkgo").onclick=()=>mkStart(false);$("#mkdemo").onclick=()=>mkStart(true);
+document.addEventListener("click",async e=>{const d=e.target.dataset;
+ if(d.mkcopy){await navigator.clipboard.writeText($("#mk-"+d.mkcopy).textContent);e.target.textContent="Copied";setTimeout(()=>e.target.textContent="Copy",1200)}
+ if(d.model&&e.target.id==="mkdl"){const r=await api("/api/pull",{model:d.model});if(r.error){$("#mkstat").textContent=r.error;return}
+  e.target.disabled=true;const id=r.job;const t=setInterval(async()=>{const j=await api("/api/job/"+id);e.target.textContent=j.status==="running"?"Downloading "+(j.pct||0)+"%":j.status==="done"?"Ready. Press Make my video":"Failed: "+(j.text||"");if(j.status!=="running"){clearInterval(t);e.target.disabled=false;if(j.status==="done")$("#mkneed").innerHTML=""}},1000)}});
+</script></body></html>

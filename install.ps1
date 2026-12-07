@@ -31,7 +31,8 @@ Expand-Archive $zip $tmp -Force
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Copy-Item (Join-Path $tmp "venturefactoryai-content-engine-main\*") $dir -Recurse -Force
 Set-Location $dir
-Write-Host "Choose a model for this PC (Enter accepts the suggestion):"
-python content_engine.py --setup
+Write-Host "Opening the dashboard in your browser. Choose a model there; nothing downloads until you press Download."
 Write-Host "`nInstalled in $dir"
-Write-Host 'Run:  cd $HOME\venturefactoryai-content-engine ; .\run.bat "your raw idea"'
+Write-Host 'Later:  cd $HOME\venturefactoryai-content-engine ; .\dashboard.bat'
+python -m pip install --quiet --user pillow
+python dashboard.py

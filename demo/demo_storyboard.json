@@ -1,0 +1,62 @@
+{
+  "idea": "Most teams lose their best hours to small repeated tasks. AI can take those over so people keep the judgment.",
+  "angle": {
+    "hook": "What is the first task your team would hand off?",
+    "point": "Predictable, repeated tasks are the easiest to hand to an AI agent. Exceptions and final decisions stay with people.",
+    "takeaway": "Start by listing the tasks your team repeats every week.",
+    "format": "explainer",
+    "trend_refs": [],
+    "evidence": "Brand position: AI takes the repetitive parts, people review and decide.",
+    "scores": {"demo": 1}
+  },
+  "script": {
+    "title": "Hand off the repeated, keep the judgment",
+    "shots": [
+      {"beat": "hook", "seconds": 6,
+       "subject_action": "A neat stack of identical white paper cards slides one at a time along a brushed steel tray, repeating the same motion again and again",
+       "setting": "A pale grey seamless studio surface with a long brushed steel tray running left to right",
+       "camera": "Slow lateral dolly along the tray at table height, shallow depth of field",
+       "lighting": "Soft diffused daylight from above, cool and even, gentle shadows",
+       "voiceover": "Most teams spend their best hours on the same small tasks.",
+       "sfx": "Quiet paper sliding on metal, steady and rhythmic",
+       "on_screen_text": "The same tasks. Again."},
+      {"beat": "setup", "seconds": 6,
+       "subject_action": "A thin bright yellow glowing line draws itself across the tray and touches each card in turn, and the cards line up evenly",
+       "setting": "The same pale grey studio and steel tray, cards now arranged in an orderly row",
+       "camera": "Slow push in toward the first card, then a gentle drift along the row",
+       "lighting": "Soft diffused light, the yellow line casts a faint warm glow on the white cards",
+       "voiceover": "These tasks are predictable, so an agent can often take them on.",
+       "sfx": "A soft electronic hum as the line travels",
+       "on_screen_text": "Predictable work can be handed off"},
+      {"beat": "turn", "seconds": 6,
+       "subject_action": "The yellow line splits in two and guides most cards into a left tray while one card with a small crease stays behind on the table",
+       "setting": "Two matte ceramic trays side by side on the pale grey surface, one lone card between them",
+       "camera": "Overhead view, slow rotation of a few degrees",
+       "lighting": "Soft overhead light with a calm cool tone, the yellow line is the only warm accent",
+       "voiceover": "What stays with people is judgment, the exceptions and the final call.",
+       "sfx": "Gentle clicks as the cards settle into the tray",
+       "on_screen_text": "People keep the judgment"},
+      {"beat": "payoff", "seconds": 6,
+       "subject_action": "The lone creased card lifts slowly off the table and unfolds into a clean open sheet while the yellow line glows steadily beneath it",
+       "setting": "The pale grey studio, now calm and uncluttered, one steel tray in soft focus behind",
+       "camera": "Slow tilt up following the card as it rises, shallow depth of field",
+       "lighting": "Soft diffused light brightening slightly, the yellow glow steady and warm",
+       "voiceover": "That leaves time for the work that needs a person.",
+       "sfx": "A single soft chime, then quiet room tone",
+       "on_screen_text": "Time for work that needs people"},
+      {"beat": "cta", "seconds": 4,
+       "subject_action": "The open sheet settles flat on the steel tray as the yellow line curves gently underneath it like an underline",
+       "setting": "The pale grey studio surface, one clean sheet centred on a steel tray",
+       "camera": "Static locked-off frame with a very slow push in",
+       "lighting": "Soft even light, the yellow line is the single warm accent",
+       "voiceover": "A short conversation can show where to start.",
+       "sfx": "Quiet room tone",
+       "on_screen_text": "Start with AI60"}
+    ]
+  },
+  "copy": {
+    "linkedin": {"post": "It is Monday, and the same small tasks are waiting again.\n\nFiling, sorting, checking, forwarding. None of it is hard, and all of it takes time that could go to better work.\n\nThese are the tasks AI can often take over, because they follow a pattern. The exceptions, the context and the final decision still belong to people.\n\nA useful first step is simple: list what your team repeats every week, then ask which of those tasks follow a clear rule.\n\nWhich task would your team hand off first?", "hashtags": ["#AIAdoption", "#FutureOfWork"]},
+    "instagram": {"caption": "What would your team hand off first? Repeated tasks are often the easiest place for AI to help, and people keep the judgment.", "hashtags": ["#AIAdoption", "#FutureOfWork", "#Automation"]},
+    "youtube": {"title": "What would your team hand off to AI first?", "description": "Predictable, repeated tasks are often the easiest to give to an AI agent. People keep the exceptions and the final decisions.\n\nLearn more: https://venturefactory.ai", "tags": ["ai adoption", "future of work", "automation", "ai agents"]}
+  }
+}

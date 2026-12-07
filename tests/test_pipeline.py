@@ -24,9 +24,7 @@ ANGLES = {"angles": [
     angle("Your task list grows faster than your team does", ["T1"]),
     angle("Unlock the power of AI agents today", []),
     angle("A process can look tidy on paper and work very differently", []),
-    angle("What would your team drop first if it could?", ["T1"], "how_to"),
-    angle("Why does one small task eat a whole afternoon?", [], "story"),
-    angle("AI agents, explained in plain words", [], "explainer")]}
+    angle("What would your team drop first if it could?", ["T1"], "how_to")]}
 
 
 def shot(beat, sa, vo, sec, osd):
@@ -125,6 +123,9 @@ class Tests(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp()
         research.STATE = Path(cls.tmp) / "state"
         research._get = fake_get
+        import profiles as _P
+        _orig, _real = _P.load_selected, str(ROOT / "state")
+        _P.load_selected = lambda d: {} if str(d) == _real else _orig(d)  # tests must not depend on what the dashboard saved on this computer
 
     def test_validate_and_redact(self):
         self.assertIsNone(LL.validate({"a": [1]}, {"type": "object", "required": ["a"], "properties": {"a": {"type": "array", "minItems": 1}}}))
@@ -194,6 +195,8 @@ class Tests(unittest.TestCase):
         self.assertFalse(any("cat video" in t["title"] for t in res["items"]))
         jobs = [json.loads(l) for l in (d / "video_jobs.jsonl").read_text("utf-8").splitlines()]
         self.assertEqual(len(jobs), 8)  # 16:9 and 9:16, 4 shots each
+        self.assertEqual(sum(1 for c in Mock.calls if c[0] == "script" and not c[1]), 1)  # ONE script call serves both aspect ratios
+        self.assertNotIn("queries", [c[0] for c in Mock.calls])                           # no model call just to make search terms
         for j in jobs:
             self.assertTrue(90 <= words(j["prompt"]) <= 190, words(j["prompt"]))
             self.assertIn("Audio:", j["prompt"])
@@ -205,6 +208,24 @@ class Tests(unittest.TestCase):
         self.assertIn(("copy_linkedin", True), Mock.calls)  # repair ran for dash + banned word
         self.assertEqual(pkg["copy"]["reel"]["aspect"], "9:16")
         self.assertTrue((d / "package.md").read_text("utf-8").startswith("# "))
+
+    def test_stages_angles_script_copy_and_bench(self):
+        out = Path(self.tmp) / "out_staged"
+        Mock.models[:] = ["qwen2.5:3b"]
+        base = ["--out", str(out), "--model", "qwen2.5:3b", "--yes", "--config", self._cfg()]
+        Mock.calls.clear()
+        self.assertEqual(vf.main(["An idea about repeated tasks", "--stage", "angles"] + base), 0)
+        d = next(out.iterdir())
+        self.assertTrue((d / "angles.json").exists() and not (d / "package.json").exists())
+        self.assertEqual([c[0] for c in Mock.calls], ["angles"])                      # step 1 is a single model call
+        self.assertEqual(vf.main(["--resume", str(d), "--stage", "script", "--angle", "2"] + base), 0)
+        pkg = json.loads((d / "package.json").read_text("utf-8"))
+        self.assertEqual(pkg["copy"], {})
+        self.assertTrue(pkg["videos"]["9:16"]["jobs"])
+        self.assertEqual(vf.main(["--resume", str(d), "--stage", "copy", "--platforms", "linkedin"] + base), 0)
+        pkg = json.loads((d / "package.json").read_text("utf-8"))
+        self.assertEqual(list(pkg["copy"]), ["linkedin"])
+        self.assertEqual(vf.main(["--bench"] + base), 0)
 
     def _cfg(self):
         cfg = json.loads((ROOT / "config.json").read_text("utf-8"))
@@ -274,6 +295,103 @@ class Tests(unittest.TestCase):
             R.main([str(d)])
         self.assertIn("video_jobs.jsonl", str(e.exception))
         R.main([str(d), "--dry-run"])  # dry run always works
+
+    def test_dashboard_token_select_pull_remove(self):
+        import threading, urllib.request, urllib.error
+        import dashboard as D
+        from cengine import llm as LL3
+        LL3.STATE = Path(self.tmp) / "st4"
+        D.STATE = Path(self.tmp) / "st5"
+        D.cfg = lambda: {"llm": {"url": f"http://127.0.0.1:{self.srv.server_port}", "temperature": 0.6, "num_ctx": 4096}}
+        Mock.models[:] = []
+        srv = D.ThreadingHTTPServer(("127.0.0.1", 0), D.H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_port}"
+
+        def call(path, body=None, token=True):
+            req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
+                                         headers={"X-Token": D.TOKEN} if token else {})
+            try:
+                return json.loads(urllib.request.urlopen(req, timeout=10).read())
+            except urllib.error.HTTPError as e:
+                return {"http": e.code}
+        self.assertEqual(call("/api/state", token=False), {"http": 403})              # no token, no data
+        self.assertEqual(call("/api/pull", {"model": "x"}, token=False), {"http": 403})
+        st = call("/api/state")
+        self.assertEqual(len(st["profiles"]), 6)
+        self.assertFalse(any(p["installed"] for p in st["profiles"]))                # nothing downloaded by itself
+        self.assertEqual(call("/api/pull", {"model": "evil:latest"})["http"], 400)    # only the listed models
+        r = call("/api/pull", {"model": "qwen3:4b"})
+        for _ in range(50):
+            j = call("/api/job/" + r["job"])
+            if j["status"] != "running":
+                break
+            time.sleep(0.1)
+        self.assertEqual(j["status"], "done")
+        self.assertTrue(next(p for p in call("/api/state")["profiles"] if p["model"] == "qwen3:4b")["installed"])
+        call("/api/select", {"profile": "balanced", "eco": True})
+        self.assertEqual(call("/api/state")["selected"], "balanced")
+        self.assertEqual(call("/api/select", {"profile": "bogus"})["http"], 400)
+        srv.shutdown()
+        Mock.models[:] = ["qwen2.5:3b"]
+
+    def test_dashboard_friendly_errors(self):
+        import dashboard as D
+        raw = 'pull model manifest: Get "https://registry.ollama.ai/v2/library/qwen3/manifests/4b": dial tcp: lookup registry.ollama.ai: no such host'
+        msg = D.friendly(Exception(raw))
+        self.assertIn("internet or DNS", msg)
+        self.assertNotIn("manifests", msg)
+        self.assertEqual(D.friendly(Exception("Not enough free disk: need about 3.5 GB.")), "Not enough free disk: need about 3.5 GB.")
+        self.assertEqual(set(D.net()) , {"dns", "https", "detail"})
+
+    def test_motion_video_renders(self):
+        import shutil
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg missing")
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow missing")
+        import motion
+        from cengine import demo
+        d = Path(tempfile.mkdtemp()) / "run"
+        vf.write_package(d, demo.build_package())
+        asp = next(iter(json.loads((d / "package.json").read_text("utf-8"))["videos"]))
+        out = motion.render(d, asp, draft=True, voice=False)
+        self.assertTrue(out.exists() and out.stat().st_size > 10000)
+        self.assertGreater(motion.duration(out), 20)
+
+    def test_make_demo_job_and_media(self):
+        import dashboard as D
+        jid = D.new_job("make")
+        D.do_make(jid, {"demo": True, "draft": True, "platforms": list(D.PLATFORMS)})
+        j = D.JOBS[jid]
+        self.assertIn(j["status"], ("done", "error"))
+        if j["status"] == "done":
+            self.assertTrue((D.OUT / j["dir"] / j["videos"][0]["file"]).exists())
+            import shutil
+            shutil.rmtree(D.OUT / j["dir"], ignore_errors=True)
+
+    def test_demo_storyboard_and_edit_roundtrip(self):
+        import dashboard as D
+        D.OUT = Path(self.tmp) / "out_demo"
+        from cengine import demo as DM
+        pkg = DM.build_package()
+        self.assertEqual(sorted(pkg["videos"]), ["16:9", "9:16"])
+        for v in pkg["videos"].values():
+            self.assertEqual(v["issues"], [])                      # the shipped demo is clean against the brand rules
+            self.assertTrue(16 <= sum(j["duration_seconds"] for j in v["jobs"]) <= 32)
+        D.write_package(D.OUT / "demo-1", pkg)
+        shots = json.loads(json.dumps(pkg["videos"]["9:16"]["script"]["shots"]))
+        shots[0]["voiceover"] = "This is a game-changer for every team!"   # banned phrase and exclamation mark
+        code, out = D.save_storyboard({"name": "demo-1", "aspect": "9:16", "script": {"title": "t", "shots": shots}})
+        self.assertEqual(code, 200)
+        self.assertTrue(any("game" in i[2].lower() or "exclam" in i[2].lower() or "banned" in i[2].lower() for i in out["issues"]))
+        saved = json.loads((D.OUT / "demo-1" / "package.json").read_text("utf-8"))
+        self.assertTrue(saved["edited"])
+        self.assertIn("game-changer", saved["videos"]["9:16"]["jobs"][0]["prompt"])   # prompts rebuilt from the edit
+        self.assertEqual(D.save_storyboard({"name": "demo-1", "aspect": "9:16", "script": {"shots": shots[:2]}})[0], 400)
+        self.assertEqual(D.save_storyboard({"name": "../x", "aspect": "9:16", "script": {"shots": shots}})[0], 404)
 
     def test_missing_model_without_yes_explains(self):
         Mock.models[:] = ["llama3:8b"]
