@@ -20,12 +20,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import profiles as P
-from cengine import brand as B, compose, lint
+from cengine import brand as B, compose, lint, tools
 from cengine import demo as DEMO
 from cengine.llm import LLMError, Ollama
 
 HERE = Path(__file__).resolve().parent
-STATE, OUT = HERE / "state", HERE / "out"
+STATE, OUT, INPUTS = HERE / "state", HERE / "out", HERE / "inputs"
 JOBS = {}
 LOCK = threading.Lock()
 TOKEN = secrets.token_urlsafe(16)
@@ -255,6 +255,8 @@ def do_make(jid, body):
             return
         if rc not in (0, 2) or not j["dir"]:
             return j.update(status="error", text=friendly(next((l[6:] for l in reversed(j["log"]) if l.startswith("ERROR:")), j["log"][-1] if j["log"] else f"exit {rc}")))
+    if body.get("output") == "posts":
+        return j.update(status="done", text="finished", pct=100, step="Done")
     rd = OUT / j["dir"]
     try:
         aspects = list(json.loads((rd / "package.json").read_text("utf-8"))["videos"])
@@ -392,6 +394,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad token"})
         if path == "/api/net":
             return self._send(200, net())
+        if path == "/api/tools":
+            return self._send(200, tools.status())
         if path == "/api/state":
             return self._send(200, state())
         if path.startswith("/api/job/"):
@@ -478,7 +482,17 @@ class H(BaseHTTPRequestHandler):
             idea = str(body.get("idea", "")).strip()
             if not body.get("demo") and (not idea or len(idea) > 2000):
                 return self._send(400, {"error": "Write your idea first (3 lines is plenty)."})
+            if body.get("output", "both") != "posts":
+                ts = tools.status()
+                if not (ts["ffmpeg"] and ts["pillow"]):
+                    return self._send(200, {"need_tools": True})
+            pasted = INPUTS / "pasted.txt"
             if not body.get("demo"):
+                if str(body.get("trends", "")).strip():
+                    INPUTS.mkdir(exist_ok=True)
+                    pasted.write_text(str(body["trends"])[:20000], "utf-8")
+                elif pasted.exists():
+                    pasted.unlink()
                 nm = need_model()
                 if nm:
                     return self._send(200, {"need_model": nm["model"], "gb": nm["est_gb"], "name": nm["name"], "no_ollama": bool(nm.get("no_ollama"))})
@@ -487,6 +501,17 @@ class H(BaseHTTPRequestHandler):
                     return self._send(409, {"error": "a run is already going"})
                 jid = new_job("make")
             threading.Thread(target=do_make, args=(jid, dict(body, idea=idea, platforms=list(PLATFORMS))), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/tools/install":
+            with LOCK:
+                if any(j["kind"] == "tools" and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "already installing"})
+                jid = new_job("tools")
+
+            def work(j=JOBS[jid]):
+                ok, msg = tools.install()
+                j.update(status="done" if ok else "error", text=msg, pct=100)
+            threading.Thread(target=work, daemon=True).start()
             return self._send(200, {"job": jid})
         if path == "/api/demo":
             pkg = DEMO.build_package()
@@ -507,6 +532,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args(argv)
+    tools.ensure_ffmpeg()
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
     except OSError:

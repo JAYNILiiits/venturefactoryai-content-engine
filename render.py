@@ -180,7 +180,8 @@ def main(argv=None):
     preset = dict(cfg["presets"][pname])
     if a.draft:
         preset.update(cfg["draft"])
-    if not a.dry_run and shutil.which("ffmpeg") is None:
+    from cengine import tools
+    if not a.dry_run and not tools.ensure_ffmpeg():
         raise SystemExit("ffmpeg not found. Windows: winget install Gyan.FFmpeg   Mac: brew install ffmpeg")
     need_gb = len(jobs) * 0.05 + 1
     if not a.dry_run and shutil.disk_usage(d).free / 1e9 < need_gb + 2:

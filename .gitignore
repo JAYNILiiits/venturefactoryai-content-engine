@@ -6,3 +6,4 @@ inputs/*.txt
 !inputs/README.txt
 __pycache__/
 test_out.txt
+state/bin/

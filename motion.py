@@ -16,6 +16,8 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from cengine import tools  # noqa: E402
 INK, SLATE, YEL = (31, 41, 51), (88, 101, 111), (245, 196, 0)
 FONTS = {"bold": ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
                   "/System/Library/Fonts/HelveticaNeue.ttc", "/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
@@ -228,11 +230,10 @@ def _run(cmd, **kw):
 
 
 def duration(path):
-    r = _run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)])
-    try:
-        return float(r.stdout.strip())
-    except ValueError:
-        return 0.0
+    r = _run(["ffmpeg", "-i", str(path)])  # ffprobe is not always installed; ffmpeg prints the duration
+    import re
+    g = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r.stderr or "")
+    return int(g.group(1)) * 3600 + int(g.group(2)) * 60 + float(g.group(3)) if g else 0.0
 
 
 def tts(text, out_wav, tmp):
@@ -302,12 +303,10 @@ def render(run_dir, aspect=None, draft=False, music=True, voice=True, fps=24):
     W, H = {"9:16": (720, 1280), "16:9": (1280, 720)}[aspect]
     if draft:
         W, H = int(W * 0.6) // 2 * 2, int(H * 0.6) // 2 * 2
-    if shutil.which("ffmpeg") is None:
-        raise SystemExit("ffmpeg not found. Windows: winget install Gyan.FFmpeg   Mac: brew install ffmpeg")
-    try:
-        import PIL  # noqa: F401
-    except ImportError:
-        raise SystemExit("Pillow is needed: pip install pillow")
+    if not tools.ensure_ffmpeg():
+        raise SystemExit("ffmpeg not found. Press 'Install video tools' in the dashboard, or run: python -m pip install pillow imageio-ffmpeg")
+    if not tools.have_pillow():
+        raise SystemExit("Pillow not found. Press 'Install video tools' in the dashboard, or run: python -m pip install pillow imageio-ffmpeg")
     out = d / f"video-{aspect.replace(':', 'x')}.mp4"
     tmp = tempfile.mkdtemp(prefix="vfmotion_")
     try:
