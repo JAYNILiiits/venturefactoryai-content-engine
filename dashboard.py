@@ -267,6 +267,8 @@ def do_make(jid, body):
         j.update(dir=Path(body["rerender"]).name, pct=60, step="Using the saved storyboard")
     elif body.get("edit_of"):
         cmd = [sys.executable, ce, "--edit", str(OUT / Path(body["edit_of"]).name), "--comment", body["comment"], "--scope", body.get("scope", "both")]
+        if body.get("platform") in PLATFORMS:
+            cmd += ["--platform", body["platform"]]
         if body.get("eco"):
             cmd.append("--eco")
         en = {1: "Rewriting the storyboard", 2: "Rewriting the posts"}
@@ -452,8 +454,8 @@ class H(BaseHTTPRequestHandler):
             if parse_qs(urlparse(self.path).query).get("t", [""])[0] != TOKEN or not f.exists():
                 return self._send(404, {"error": "not found"})
             return self._send(200, f.read_bytes(), "audio/wav")
-        if path == "/":
-            html = (HERE / "ui.html").read_text("utf-8").replace("__TOKEN__", TOKEN)
+        if path in ("/", "/advanced"):
+            html = (HERE / ("ui.html" if path == "/" else "advanced.html")).read_text("utf-8").replace("__TOKEN__", TOKEN)
             return self._send(200, html.encode("utf-8"), "text/html")
         if self.headers.get("X-Token") != TOKEN:
             return self._send(403, {"error": "bad token"})
@@ -483,7 +485,7 @@ class H(BaseHTTPRequestHandler):
             pkg = json.loads((d / "package.json").read_text("utf-8"))
             md = (d / "package.md").read_text("utf-8") if (d / "package.md").exists() else ""
             br, _ = B.load()
-            return self._send(200, {"name": name, "dir": str(d), "package": pkg, "markdown": md,
+            return self._send(200, {"name": name, "dir": str(d), "package": pkg, "markdown": md, "files": sorted(f.name for f in d.glob("video-*.mp4")),
                                     "brand": {"music": br["visual"]["music"], "narrator": br["visual"]["narrator"], "wps": lint.WPS}})
         self._send(404, {"error": "not found"})
 
@@ -553,7 +555,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "run not found"})
             if not body.get("rerender") and not (3 <= len(comment) <= 1500):
                 return self._send(400, {"error": "Write what to change (a sentence is enough)."})
-            out_ = body.get("output", "both")
+            out_ = "video" if body.get("rerender") else ("posts" if body.get("scope") == "posts" else "both")
             if out_ != "posts":
                 ts = tools.status()
                 if not (ts["ffmpeg"] and ts["pillow"]):
@@ -567,9 +569,35 @@ class H(BaseHTTPRequestHandler):
                     return self._send(409, {"error": "a run is already going"})
                 jid = new_job("make")
             b = dict(body, output=out_, edit_of=None if body.get("rerender") else src.name, rerender=src.name if body.get("rerender") else None,
-                     comment=comment, scope=body.get("scope", "both") if body.get("scope") in ("video", "posts", "both") else "both")
+                     comment=comment, platform=body.get("platform"), scope=body.get("scope", "both") if body.get("scope") in ("video", "posts", "both") else "both")
             threading.Thread(target=do_make, args=(jid, b), daemon=True).start()
             return self._send(200, {"job": jid})
+        if path == "/api/copy/save":
+            n, pl = Path(str(body.get("run", ""))).name, body.get("platform")
+            f = OUT / n
+            if not (f / "package.json").exists():
+                return self._send(404, {"error": "run not found"})
+            pkg = json.loads((f / "package.json").read_text("utf-8"))
+            cp = (pkg.get("copy") or {}).get(pl)
+            if not cp:
+                return self._send(400, {"error": "unknown platform"})
+            fl, tp, x = body.get("fields") or {}, cp["type"], cp["copy"]
+            title, text = str(fl.get("title", "")).strip()[:200], str(fl.get("body", "")).strip()[:5000]
+            tg = [str(t).strip()[:40] for t in (fl.get("tags") or []) if str(t).strip()][:15]
+            x["title"] = title
+            if tp == "linkedin":
+                x["post"], x["hashtags"] = text, [("#" + t.lstrip("#")) for t in tg]
+            elif tp == "instagram":
+                x["caption"], x["hashtags"] = text, [("#" + t.lstrip("#")) for t in tg]
+            else:
+                x["description"], x["tags"] = text, [t.lstrip("#") for t in tg]
+            brand, _ = B.load()
+            ev = "\n".join([pkg["idea"], json.dumps(brand["products"]), pkg["angle"].get("evidence", "")]
+                            + [t.get("title", "") + " " + t.get("text", "") for t in pkg.get("research", {}).get("items", [])])
+            cp["issues"] = lint.copy_issues(tp, x, brand, ev)
+            pkg["edited"] = True
+            write_package(f, pkg)
+            return self._send(200, {"ok": True, "issues": cp["issues"]})
         if path == "/api/open":
             f = OUT / Path(str(body.get("run", ""))).name
             if not f.is_dir():

@@ -482,15 +482,21 @@ def save_prefs(p):
 PREFIX = {"af": "US female", "am": "US male", "bf": "UK female", "bm": "UK male"}
 
 
+# Kokoro's own quality grades (hexgrad/Kokoro-82M VOICES.md). Voices graded D or lower are hidden.
+GRADE = {"af_heart": "A", "af_bella": "A-", "af_nicole": "B-", "bf_emma": "B-", "af_aoede": "C+", "af_kore": "C+", "af_sarah": "C+", "am_fenrir": "C+",
+         "am_michael": "C+", "am_puck": "C+", "af_alloy": "C", "af_nova": "C", "bf_isabella": "C", "bm_fable": "C", "bm_george": "C", "af_sky": "C-"}
+ORDER = ["A", "A-", "B-", "C+", "C", "C-"]
+
+
 def list_voices():
-    """Voices this computer can use right now: natural (Kokoro) when installed, plus the system voices."""
+    """Voices this computer can use right now: natural (Kokoro) when installed, best first, plus the system voices."""
     out = []
     d = HERE / "state" / "voice" / "voices-v1.0.bin"
     if voice_engine() == "kokoro" and d.exists():
         try:
-            for n in sorted(np.load(str(d), allow_pickle=True).files):
-                if n[:2] in PREFIX:
-                    out.append({"id": "kokoro:" + n, "label": f"{n[3:].title()} ({PREFIX[n[:2]]}), natural"})
+            have = set(np.load(str(d), allow_pickle=True).files)
+            for n in sorted((x for x in have if x in GRADE), key=lambda x: (ORDER.index(GRADE[x]), x)):
+                out.append({"id": "kokoro:" + n, "label": f"{n[3:].title()} ({PREFIX[n[:2]]}), natural" + (", top pick" if GRADE[n] in ("A", "A-") else "")})
         except Exception:  # noqa: BLE001
             pass
     try:
@@ -570,7 +576,7 @@ def tts(text, out_wav, tmp, prefs=None):
     prefs = prefs or load_prefs()
     pv, speed = prefs["voice"], prefs["speed"]
     if pv.startswith("kokoro:") or (pv == "auto" and voice_engine() == "kokoro"):
-        if voice_engine() == "kokoro" and _kokoro(text, out_wav, pv.split(":", 1)[1] if ":" in pv else "af_sarah", speed):
+        if voice_engine() == "kokoro" and _kokoro(text, out_wav, pv.split(":", 1)[1] if ":" in pv else "af_heart", speed):
             return out_wav
     sysname = pv.split(":", 1)[1] if pv.startswith("system:") else ""
     if sys.platform == "win32":

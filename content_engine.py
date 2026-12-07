@@ -92,7 +92,7 @@ def next_version_dir(d):
     return d.parent / f"{stem}-v{n}"
 
 
-def edit_run(llm, cfg, brand, posts, src, comment, scope):
+def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
     """Apply a written comment to a finished run. Writes a NEW version folder (the old one stays). Returns (folder, unresolved errors)."""
     pkg = json.loads((src / "package.json").read_text("utf-8"))
     try:
@@ -121,6 +121,8 @@ def edit_run(llm, cfg, brand, posts, src, comment, scope):
     if scope in ("posts", "both"):
         log("2/2 rewriting the posts")
         for p, cp in list(pkg["copy"].items()):
+            if platform and p != platform:
+                continue
             asp = cp["aspect"]
             script_ = pkg["videos"][asp]["script"]
             c = compose.write_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, progress=_prog(p + " copy"), tag_pool=pool, note=comment)
@@ -273,6 +275,7 @@ def main(argv=None):
     ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
     ap.add_argument("--edit", help="a finished run folder to change with --comment")
     ap.add_argument("--comment", help="what to change, in plain words")
+    ap.add_argument("--platform", help="with --edit and --scope posts: only this platform (linkedin, reel, short)")
     ap.add_argument("--scope", default="both", choices=["video", "posts", "both"])
     ap.add_argument("--resume", help="a run folder created by --stage angles")
     ap.add_argument("--angle", type=int, default=1, help="with --stage script: which angle number to use")
@@ -311,7 +314,7 @@ def main(argv=None):
         llm, prof = prepare_model(cfg, a, hw)
         log(f"    using {prof['name']}: {prof['model']}  [{prof['licence']}]")
         if a.edit:
-            _, bad = edit_run(llm, cfg, brand, posts, Path(a.edit), a.comment or "", a.scope)
+            _, bad = edit_run(llm, cfg, brand, posts, Path(a.edit), a.comment or "", a.scope, a.platform)
             return 2 if bad else 0
         if a.setup:
             log("Ready. Run:  python content_engine.py \"your idea\"")
