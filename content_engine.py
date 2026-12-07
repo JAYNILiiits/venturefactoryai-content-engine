@@ -52,8 +52,8 @@ def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, len
     return script, jobs, issues
 
 
-def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds, pool=None):
-    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"), tag_pool=pool)
+def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds, pool=None, searches=None):
+    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"), tag_pool=pool, searches=searches)
     for r in range(rounds + 1):
         issues = lint.copy_issues(platform, c, brand, evidence)
         errs = [i for i in issues if i[0] == "error"]
@@ -125,7 +125,7 @@ def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
                 continue
             asp = cp["aspect"]
             script_ = pkg["videos"][asp]["script"]
-            c = compose.write_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, progress=_prog(p + " copy"), tag_pool=pool, note=comment)
+            c = compose.write_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, progress=_prog(p + " copy"), tag_pool=pool, note=comment, searches=res.get("searches"))
             for r in range(cfg["repair_rounds"] + 1):
                 iss = lint.copy_issues(cp["type"], c, brand, ev)
                 errs = [i for i in iss if i[0] == "error"]
@@ -275,6 +275,7 @@ def main(argv=None):
     ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
     ap.add_argument("--edit", help="a finished run folder to change with --comment")
     ap.add_argument("--comment", help="what to change, in plain words")
+    ap.add_argument("--trend", help="a live trend to connect the idea to (from the dashboard's Live today list)")
     ap.add_argument("--style", choices=["auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story"], help="video format; auto picks the best fit")
     ap.add_argument("--length", choices=["micro", "short", "standard", "long", "xl"], help="video length: micro 15 s, short 30 s, standard 45-60 s, long 70-90 s, xl about 2 min")
     ap.add_argument("--platform", help="with --edit and --scope posts: only this platform (linkedin, reel, short)")
@@ -293,6 +294,8 @@ def main(argv=None):
         cfg["video_length"] = a.length
     if a.style:
         cfg["video_style"] = a.style
+    if a.trend:
+        cfg["ride_trend"] = a.trend[:200]
     if a.setup and not a.cli and not a.profile and not a.model:
         import dashboard
         return dashboard.main([])
@@ -341,7 +344,7 @@ def main(argv=None):
             for k, v in res["status"].items():
                 log(f"    {k}: {v}")
             log("2/5 angles")
-            angles = score.score(ideate.run(idea, brand, posts, res["items"], llm, cfg.get("angles", 4), progress=_prog("angles")),
+            angles = score.score(ideate.run(idea, brand, posts, res["items"], llm, cfg.get("angles", 4), progress=_prog("angles"), live=res.get("live"), ride=cfg.get("ride_trend")),
                                  res["items"], posts, brand, cfg["weights"])
             log("")
         if a.stage == "angles":
@@ -363,7 +366,7 @@ def main(argv=None):
                 if aspect not in pkg["videos"]:
                     continue
                 log(f"4/5 {p} copy")
-                c_, iss = build_copy(llm, ctype, pkg["angle"], pkg["videos"][aspect]["script"], brand, posts, ev, cfg["repair_rounds"], pool)
+                c_, iss = build_copy(llm, ctype, pkg["angle"], pkg["videos"][aspect]["script"], brand, posts, ev, cfg["repair_rounds"], pool, res.get("searches"))
                 pkg["copy"][p] = {"type": ctype, "aspect": aspect, "copy": c_, "issues": iss}
                 log("")
             write_package(rd, pkg)
@@ -382,7 +385,7 @@ def main(argv=None):
                     log("4/5 platform copy")
                     for p in plats:
                         aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
-                        c_, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"], pool)
+                        c_, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"], pool, res.get("searches"))
                         copies[p] = {"type": ctype, "aspect": aspect, "copy": c_, "issues": iss}
                         log("")
                 pkg = {"idea": idea, "angle": ang, "videos": vids, "copy": copies, "tag_pool": pool, "research": res, "model": prof["model"],

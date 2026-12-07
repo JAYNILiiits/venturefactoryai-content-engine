@@ -55,6 +55,10 @@ dialog h3{margin:0 0 12px}.chkrow{display:flex;justify-content:space-between;ali
 .trend{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}.trend:last-child{border:0}.trend a{color:inherit;text-decoration:none}.trend a:hover{text-decoration:underline}.src{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);min-width:78px}
 .sugs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.sug{border:1px solid var(--line);border-left:3px solid var(--yel);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.sug b{font-size:14px}.sug span{font-size:13px;color:var(--mut)}.sug button{align-self:flex-start;padding:4px 12px;font-size:13px}
 .sugh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.sugh h5{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate)}
+
+.live{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}.lh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}.lh #lst{color:var(--mut);font-size:12.5px}
+.lgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:118px;overflow:auto}.lt{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 11px;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}.lt:hover{border-color:var(--ink)}.lt i{font-style:normal;font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+#ride{margin-top:10px;font-size:14px;display:flex;gap:10px;align-items:center;background:rgba(245,196,0,.16);border:1px solid var(--yel);border-radius:10px;padding:7px 12px}#ride button{margin-left:auto}
 @media(max-width:900px){.sugs{grid-template-columns:1fr}}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.player{position:static}.two{grid-template-columns:1fr}main{padding:18px 14px 60px}}
 </style></head>
@@ -67,6 +71,8 @@ dialog h3{margin:0 0 12px}.chkrow{display:flex;justify-content:space-between;ali
  <textarea id="idea" aria-label="Your idea" placeholder="Small teams lose hours every week to the same repetitive tasks. Agents can take the predictable part. People keep the judgment."></textarea>
  <div class="bar"><div class="seg" id="seg"><button data-o="both" class="on">Video + posts</button><button data-o="video">Video</button><button data-o="posts">Posts only</button></div>
   <button class="primary" id="go">Create</button></div>
+ <div class="live" id="live"><div class="lh"><span><b>Live today</b> <span id="lst">loading...</span></span><span class="row" style="gap:8px"><select id="geo" style="width:auto;padding:4px 8px;font-size:13px"><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="AE">UAE</option><option value="SG">Singapore</option><option value="AU">Australia</option></select><button class="ghost" id="lref" style="padding:4px 10px;font-size:13px">Refresh</button></span></div>
+  <div id="ride" hidden></div><div class="lgrid" id="lgrid"></div></div>
  <div class="links"><button class="linkbtn" id="optbtn">Options</button><button class="linkbtn" id="demo">Try a demo first</button></div>
  <div id="opts" hidden>
   <div class="two"><div class="f"><label>Video length</label><select id="len"><option value="micro">Micro, 15 s</option><option value="short">Short, 30 s</option><option value="standard" selected>Standard, 45 to 60 s</option><option value="long">Long, 70 to 90 s</option><option value="xl">Extended, about 2 min</option></select></div>
@@ -99,7 +105,11 @@ dialog h3{margin:0 0 12px}.chkrow{display:flex;justify-content:space-between;ali
  </div>
 </section>
 </main>
-<dialog id="dlg"><h3>Setup</h3><div id="chk"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="ghost" id="dclose">Close</button></div></dialog>
+<dialog id="dlg"><h3>Setup</h3><div id="chk"></div>
+<h3 style="margin-top:18px;font-size:15px">Trend sources (optional)</h3><div style="font-size:13px;color:var(--mut);margin-bottom:8px">Google and YouTube search trends work without keys. Add these for YouTube trending videos and Instagram top posts. Keys stay on this computer.</div>
+<div class="f" style="margin-bottom:8px"><label>YouTube Data API key</label><input type="text" id="k_yt" placeholder="from console.cloud.google.com, YouTube Data API v3, free"></div>
+<div class="two"><div class="f"><label>Instagram access token</label><input type="text" id="k_igt" placeholder="Instagram Graph API, business account"></div><div class="f"><label>Instagram user id</label><input type="text" id="k_igu"></div></div>
+<div class="row" style="margin-top:8px"><button class="ghost" id="ksave">Save keys</button><span id="kmsg" style="font-size:13px;color:var(--mut)"></span></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="ghost" id="dclose">Close</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function(){let t=null;try{t=localStorage.getItem("vf-theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();
@@ -151,7 +161,7 @@ async function tick(){const j=await api("/api/job/"+job),i=STEPS.indexOf(/^Makin
  if(j.status==="running")return;clearInterval(poll);$("#go").disabled=$("#apply").disabled=$("#rerender").disabled=false;
  if(j.status!=="done"){$("#prog").hidden=true;alertBox(esc(j.text||"Stopped"),1);return}
  $("#prog").hidden=true;toast("Done in "+sec+" s");await loadRun(j.dir)}
-$("#go").onclick=()=>{try{$("#idea").value.trim()||(()=>{throw 0})()}catch(e){alertBox("Write your idea first. Two or three lines is plenty.",1);return}start("/api/make",{idea:$("#idea").value,offline:$("#off").checked})};
+$("#go").onclick=()=>{try{$("#idea").value.trim()||(()=>{throw 0})()}catch(e){alertBox("Write your idea first. Two or three lines is plenty.",1);return}start("/api/make",{idea:$("#idea").value,offline:$("#off").checked,trend:RIDE})};
 $("#demo").onclick=()=>start("/api/make",{demo:true});
 /* result */
 const stem=n=>n.replace(/-v\d+$/,"");
@@ -208,11 +218,24 @@ $("#apply").onclick=()=>{const c=$("#comment").value.trim();if(c.length<3){$("#a
  const v=cur.tab==="video";start("/api/edit",{run:cur.dir,comment:c,scope:v?"video":"posts",platform:v?null:cur.tab});$("#comment").value=""};
 setup();prefs();
 
-const SRC={hackernews:"Hacker News",reddit:"Reddit",mastodon:"Mastodon",wikipedia:"Wikipedia",google_trends:"Google Trends",youtube:"YouTube",instagram:"Instagram"};
-function drawTrends(){const it=((cur.pkg.research||{}).items||[]).filter(x=>!String(x.source).startsWith("manual")).slice(0,6);
+const SRC={google_trends:"Google Trends",google_news:"Google News",bluesky:"Bluesky",hackernews:"Hacker News",reddit:"Reddit",mastodon:"Mastodon",wikipedia:"Wikipedia",google_trends:"Google Trends",youtube:"YouTube",instagram:"Instagram"};
+function drawTrends(){const rs0=cur.pkg.research||{},sr=rs0.searches||{};setTimeout(()=>{const ph=[...(sr.youtube||[]).slice(0,5).map(x=>["YouTube",x]),...(sr.google||[]).slice(0,5).map(x=>["Google",x])];if(ph.length)$("#trends").insertAdjacentHTML("afterbegin",'<h5>People are searching</h5><div class="chips" style="margin-bottom:14px">'+ph.map(([s,x])=>`<span class="chip" title="${s} search">${esc(x)}</span>`).join("")+"</div>")},0);const rs=rs0,it=[...(rs.items||[]),...(rs.live||[])].filter((x,i,a)=>!String(x.source).startsWith("manual")&&a.findIndex(y=>y.title===x.title)===i).slice(0,8);
  $("#trends").innerHTML=it.length?'<h5>Trending now, used for this</h5>'+it.map(x=>`<div class="trend"><span class="src">${esc(SRC[x.source]||x.source)}</span>${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</div>`).join(""):'<h5>Trending now</h5><div style="font-size:13px;color:var(--mut)">No live sources were reachable for this run, so it used the brand guide only.</div>'}
 async function drawSug(){const box=$("#sugbox");box.innerHTML='<div class="sugh"><h5>Polish suggestions</h5><span style="font-size:12px;color:var(--mut)">Reviewing the draft...</span></div>';
  const r=await api("/api/suggest/"+encodeURIComponent(cur.dir));const s=(r.suggestions||[]);if(!s.length){box.innerHTML="";return}
  box.innerHTML='<div class="sugh"><h5>Polish suggestions</h5><span style="font-size:12px;color:var(--mut)">One click applies it as a new version</span></div><div class="sugs">'+s.map((x,i)=>`<div class="sug"><b>${esc(x.label)}</b><span>${esc(x.change)}</span><button class="ghost" data-sug="${i}">Apply</button></div>`).join("")+"</div>";
  box.onclick=e=>{const i=e.target.dataset.sug;if(i===undefined)return;const x=s[+i],v=x.target==="video";start("/api/edit",{run:cur.dir,comment:x.change,scope:v?"video":"posts",platform:v?null:x.target})}}
+
+let RIDE="",LT=[],ltT=null;
+async function loadLive(){$("#lst").textContent="loading...";const r=await api("/api/trends?q="+encodeURIComponent($("#idea").value.slice(0,300))+"&geo="+$("#geo").value);LT=r.items||[];
+ const ok=Object.entries(r.status||{}).filter(([k,v])=>/^[1-9][0-9]* items/.test(v)).map(([k])=>k);$("#lst").textContent=ok.length?"from "+ok.join(", ")+". Click one to build on it."+(r.keys&&!r.keys.YOUTUBE_API_KEY?" Add a YouTube key in Setup for trending videos.":""):"Type your idea to see what people search for it. Nothing reachable right now.";
+ $("#lgrid").innerHTML=LT.map((t,i)=>`<span class="lt" data-lt="${i}" title="${esc(t.text||"")}"><i>${esc(t.source)}</i>${esc(t.title)}</span>`).join("")}
+$("#lgrid").onclick=e=>{const el=e.target.closest("[data-lt]");if(!el)return;const t=LT[+el.dataset.lt];RIDE=t.title;$("#ride").hidden=false;$("#ride").innerHTML=`<span>Connect to: <b>${esc(t.title)}</b> <span style="color:var(--mut)">(${esc(t.source)})</span></span><button class="ghost" id="unride" style="padding:3px 10px;font-size:12px">Remove</button>`};
+$("#ride").onclick=e=>{if(e.target.id==="unride"){RIDE="";$("#ride").hidden=true}};
+$("#lref").onclick=loadLive;$("#geo").onchange=loadLive;
+$("#idea").addEventListener("input",()=>{clearTimeout(ltT);ltT=setTimeout(loadLive,1500)});
+loadLive();
+
+$("#ksave").onclick=async()=>{const b={};if($("#k_yt").value.trim())b.YOUTUBE_API_KEY=$("#k_yt").value.trim();if($("#k_igt").value.trim())b.IG_ACCESS_TOKEN=$("#k_igt").value.trim();if($("#k_igu").value.trim())b.IG_USER_ID=$("#k_igu").value.trim();
+ const r=await api("/api/keys",b);$("#kmsg").textContent=r.saved?"Saved: "+(r.saved.join(", ")||"none"):(r.error||"");$("#k_yt").value=$("#k_igt").value=$("#k_igu").value="";loadLive()};
 </script></body></html>

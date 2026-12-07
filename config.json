@@ -13,7 +13,8 @@
       "google_trends",
       "youtube",
       "instagram",
-      "reddit"
+      "reddit",
+      "bluesky"
     ],
     "geo": "IN",
     "region": "IN",
@@ -23,7 +24,7 @@
       "28",
       "27"
     ],
-    "youtube_search": false,
+    "youtube_search": true,
     "top": 12,
     "use_llm_queries": false,
     "reddit_subs": [
@@ -31,6 +32,11 @@
       "smallbusiness",
       "artificial",
       "productivity"
+    ],
+    "trend_geos": [
+      "IN",
+      "US",
+      "GB"
     ]
   },
   "weights": {

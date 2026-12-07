@@ -144,6 +144,57 @@ def suggest(name):
     return pkg["suggestions"]
 
 
+KEYS_FILE = STATE / "keys.json"
+KEY_NAMES = ("YOUTUBE_API_KEY", "IG_ACCESS_TOKEN", "IG_USER_ID")
+
+
+def load_keys():
+    try:
+        return {k: v for k, v in json.loads(KEYS_FILE.read_text("utf-8")).items() if k in KEY_NAMES and v}
+    except (OSError, ValueError):
+        return {}
+
+
+def apply_keys():
+    for k, v in load_keys().items():
+        os.environ[k] = v
+
+
+def live_trends(q, geo="IN"):
+    """Live list for the Create page: Google and YouTube searches for the idea, Google Trends today,
+    YouTube trending (with a key), Instagram top posts for the idea's hashtags (with a token), Bluesky trending."""
+    from concurrent.futures import ThreadPoolExecutor
+    from cengine import research as R
+    apply_keys()
+    geo = geo if geo in ("IN", "US", "GB", "AE", "SG", "AU", "CA") else "IN"
+    qs = R.expand_fast(q)["queries"] if q.strip() else []
+    jobs = {"Google Trends": lambda: R.src_gtrends(geo), "Bluesky": R.src_bluesky_trends}
+    if qs:
+        jobs["Google search"] = lambda: [dict(title=s, score=100 - i) for i, s in enumerate(R.searches(qs, geo)["google"])]
+        jobs["YouTube search"] = lambda: [dict(title=s, score=100 - i) for i, s in enumerate(R.searches(qs, geo)["youtube"])]
+    if os.environ.get("YOUTUBE_API_KEY"):
+        jobs["YouTube trending"] = lambda: R.src_youtube(os.environ["YOUTUBE_API_KEY"], geo, ["28", "27", "22"], search_q=qs[0] if qs else None)
+    if os.environ.get("IG_ACCESS_TOKEN") and os.environ.get("IG_USER_ID") and qs:
+        tags = [w for w in R.expand_fast(q).get("hashtags", [])][:2]
+        jobs["Instagram"] = lambda: R.src_instagram(os.environ["IG_ACCESS_TOKEN"], os.environ["IG_USER_ID"], tags)
+    out, status = [], {}
+
+    def one(kv):
+        try:
+            return kv[0], kv[1](), "ok"
+        except Exception as e:  # noqa: BLE001
+            return kv[0], [], str(e)[:80]
+    order = ["Google search", "YouTube search", "YouTube trending", "Instagram", "Google Trends", "Bluesky"]
+    with ThreadPoolExecutor(6) as ex:
+        res = {n: (g, s) for n, g, s in ex.map(one, jobs.items())}
+    for name in [o for o in order if o in res]:
+        got, st = res[name]
+        status[name] = f"{len(got)} items" if st == "ok" else st
+        got = sorted(got, key=lambda i: -i.get("score", 0))[:8]
+        out += [{"source": name, "title": i["title"], "text": (i.get("text") or "")[:140], "url": i.get("url", ""), "score": i.get("score", 0)} for i in got]
+    return {"items": out, "status": status, "geo": geo, "keys": {k: bool(os.environ.get(k)) for k in KEY_NAMES}}
+
+
 def posts_text(pkg):
     lab = {"linkedin": "LINKEDIN", "reel": "INSTAGRAM", "short": "YOUTUBE SHORTS"}
     out = []
@@ -331,6 +382,7 @@ def do_make(jid, body):
     """Simple mode: idea -> research -> best angle -> storyboard -> posts -> finished motion video(s)."""
     import re
     j = JOBS[jid]
+    apply_keys()
     j["videos"] = []
     j["step"] = "Starting"
     ce = str(HERE / "content_engine.py")
@@ -361,6 +413,8 @@ def do_make(jid, body):
         cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", "1"]
         if body.get("length") in ("micro", "short", "standard", "long", "xl"):
             cmd += ["--length", body["length"]]
+        if str(body.get("trend", "")).strip():
+            cmd += ["--trend", str(body["trend"])[:200]]
         if body.get("style") in ("auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story"):
             cmd += ["--style", body["style"]]
         for flag in ("eco", "offline"):
@@ -553,6 +607,10 @@ class H(BaseHTTPRequestHandler):
             if not f.exists():
                 return self._send(404, {"error": "not found"})
             return self._send(200, {"name": n, "angles": json.loads(f.read_text("utf-8"))})
+        if path == "/api/trends":
+            from urllib.parse import parse_qs, urlparse
+            qq = parse_qs(urlparse(self.path).query)
+            return self._send(200, live_trends(qq.get("q", [""])[0][:300], qq.get("geo", ["IN"])[0]))
         if path.startswith("/api/suggest/"):
             try:
                 return self._send(200, {"suggestions": suggest(path.rsplit("/", 1)[1])})
@@ -679,6 +737,20 @@ class H(BaseHTTPRequestHandler):
             pkg["edited"] = True
             write_package(f, pkg)
             return self._send(200, {"ok": True, "issues": cp["issues"]})
+        if path == "/api/keys":
+            cur_ = load_keys()
+            for k in KEY_NAMES:
+                if k in body:
+                    v = str(body[k]).strip()[:300]
+                    if v:
+                        cur_[k] = v
+                    else:
+                        cur_.pop(k, None)
+                        os.environ.pop(k, None)
+            STATE.mkdir(exist_ok=True)
+            KEYS_FILE.write_text(json.dumps(cur_), "utf-8")
+            apply_keys()
+            return self._send(200, {"saved": sorted(cur_)})
         if path == "/api/open":
             f = OUT / Path(str(body.get("run", ""))).name
             if not f.is_dir():
@@ -771,6 +843,7 @@ def main(argv=None):
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args(argv)
     tools.ensure_ffmpeg()
+    apply_keys()
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
     except OSError:

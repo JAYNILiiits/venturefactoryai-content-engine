@@ -19,11 +19,14 @@ def schema_for(n):
     return s
 
 
-def run(idea, brand, posts, trends, llm, n=4, progress=None):
+def run(idea, brand, posts, trends, llm, n=4, progress=None, live=None, ride=None):
     sysm = (f"You are the content strategist for {brand['name']}: {brand['about']}\nVoice rules:\n{B.voice_block(brand)}\n"
             "Reply with JSON only.")
     tl = "\n".join(f"{t['id']}: {t['title']} [{t['source']}, heat {t['heat']}] {t.get('text', '')[:90]}" for t in trends[:8]) or "none found"
-    user = (f"Raw idea: {idea}\nAudience: {brand['audience']}\n\nTrending context:\n{tl}\n\n"
+    lv = "\n".join(f"- {t['title']} [{t['source']}]" for t in (live or [])[:6])
+    ridel = (f"The user wants to ride this live trend, so at least 2 angles must connect the idea to it honestly: {ride}\n" if ride else
+             (f"Live today (use one only where it genuinely connects to the idea; never force it):\n{lv}\n" if lv else ""))
+    user = (f"Raw idea: {idea}\nAudience: {brand['audience']}\n\nTrending context:\n{tl}\n{ridel}\n"
             f"Already covered recently (do not repeat): {'; '.join(B.past_topics(posts))}\n"
             f"Hooks in our voice, for tone only: {' | '.join(B.sample_hooks(posts))}\n\n"
             f"Write {n} distinct angles. Each: hook (6 to 14 words, a concrete situation or a sharp contrast, no hype), "

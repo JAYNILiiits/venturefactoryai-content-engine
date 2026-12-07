@@ -134,6 +134,94 @@ def src_gtrends(geo="IN"):
     return out
 
 
+def src_gnews(queries, hl="en-IN", gl="IN", n=12):
+    """Google News search RSS: what is in the news on this topic in the last few days. No key."""
+    out = []
+    for q in queries[:2]:
+        u = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q + " when:7d", "hl": hl, "gl": gl, "ceid": f"{gl}:{hl.split('-')[0]}"})
+        root = ET.fromstring(get_text(u, ttl=1800))
+        for k, it in enumerate(root.iter("item")):
+            if k >= n:
+                break
+            t = it.findtext("title") or ""
+            src = it.findtext("source") or ""
+            out.append(dict(source="google_news", title=t.rsplit(" - ", 1)[0], text=src, url=it.findtext("link") or "", score=max(1, 1000 - k * 60)))
+    return out
+
+
+def src_suggest(q, yt=False, hl="en", gl="IN"):
+    """What people type into Google or YouTube search right now for this topic (public autocomplete, no key)."""
+    p = {"client": "firefox", "q": q, "hl": hl, "gl": gl}
+    if yt:
+        p["ds"] = "yt"
+    d = get_json("https://suggestqueries.google.com/complete/search?" + urllib.parse.urlencode(p), ttl=6 * 3600)
+    return [s for s in (d[1] if isinstance(d, list) and len(d) > 1 else []) if s.lower() != q.lower()]
+
+
+def searches(queries, gl="IN"):
+    """Search phrases for the idea on Google and YouTube, most common first."""
+    out = {"google": [], "youtube": []}
+    seeds = []
+    for q in queries[:2]:
+        seeds += [q, "how to " + q, q + " for"]
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(arg):
+        s, yt = arg
+        try:
+            return yt, src_suggest(s, yt, gl=gl)
+        except Exception:  # noqa: BLE001
+            return yt, []
+    with ThreadPoolExecutor(8) as ex:
+        res = list(ex.map(one, [(s, yt) for yt in (False, True) for s in seeds]))
+    for yt, got in res:
+        key = "youtube" if yt else "google"
+        for x in got:
+            if x.lower() not in {y.lower() for y in out[key]}:
+                out[key].append(x)
+    out = {k: v[:12] for k, v in out.items()}
+    return out
+
+
+def src_gtrends_multi(geos):
+    out = []
+    for g in geos:
+        try:
+            for it in src_gtrends(g):
+                it["text"] = (f"[{g}] " + it["text"])[:300]
+                out.append(it)
+        except Exception:  # noqa: BLE001
+            continue
+    if not out:
+        raise RuntimeError("Google Trends not reachable")
+    return out
+
+
+def src_bluesky_trends(n=15):
+    """Bluesky trending topics (public API, no key)."""
+    d = get_json(f"https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrendingTopics?limit={n}", ttl=1800)
+    out = []
+    for k, t in enumerate((d.get("topics") or []) + (d.get("suggested") or [])):
+        out.append(dict(source="bluesky", title=t.get("displayName") or t.get("topic", ""), text="", url="https://bsky.app" + t.get("link", ""), score=max(1, 500 - k * 25)))
+    return out
+
+
+def live_now(items, idea_tokens, n=6):
+    """The hottest live items from today's trend feeds, kept even when they do not share words with the idea,
+    so the writer can decide whether one genuinely connects."""
+    live = [i for i in items if i["source"] in ("google_trends", "youtube", "instagram", "bluesky", "reddit", "hackernews")]
+    live.sort(key=lambda i: (-(len(tset(i["title"] + " " + i.get("text", "")) & idea_tokens)), -i.get("score", 0)))
+    seen, out = set(), []
+    for i in live:
+        k = i["title"].lower()[:60]
+        if k not in seen:
+            seen.add(k)
+            out.append({x: i.get(x) for x in ("source", "title", "text", "url", "score")})
+        if len(out) >= n:
+            break
+    return out
+
+
 class Quota:
     """YouTube Data API: default 10,000 units/day, resets at midnight Pacific. Counted locally."""
     def __init__(self, limit=9000):
@@ -342,7 +430,11 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
         if "wikipedia" in enabled:
             go("wikipedia", lambda: src_wikipedia(rc.get("wiki_lang", "en")))
         if "google_trends" in enabled:
-            go("google_trends", lambda: src_gtrends(rc.get("geo", "IN")))
+            go("google_trends", lambda: src_gtrends_multi(rc.get("trend_geos") or [rc.get("geo", "IN")]))
+        if "google_news" in enabled:
+            go("google_news", lambda: src_gnews(q["queries"], rc.get("news_hl", "en-IN"), rc.get("geo", "IN")))
+        if "bluesky" in enabled:
+            go("bluesky", lambda: src_bluesky_trends())
         if "youtube" in enabled:
             go("youtube", lambda: src_youtube(os.environ.get("YOUTUBE_API_KEY"), rc.get("region", "IN"),
                                               rc.get("youtube_categories", ["28", "27"]),
@@ -373,4 +465,8 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
                 items.extend(got)
     tag_items = [i for i in items if i["source"] == "tagpool"]
     items = [i for i in items if i["source"] != "tagpool"]
-    return {"queries": q, "status": status, "items": rank(items, idea_tokens, rc.get("top", 12)), "tag_items": tag_items}
+    live = live_now(items, idea_tokens)
+    srch = {"google": [], "youtube": []} if offline else searches(q["queries"], rc.get("geo", "IN"))
+    status["google_search"] = f"{len(srch['google'])} phrases" if srch["google"] else "none"
+    status["youtube_search"] = f"{len(srch['youtube'])} phrases" if srch["youtube"] else "none"
+    return {"searches": srch, "queries": q, "status": status, "items": rank(items, idea_tokens, rc.get("top", 12)), "tag_items": tag_items, "live": live}

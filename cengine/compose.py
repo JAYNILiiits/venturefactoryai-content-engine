@@ -116,7 +116,7 @@ def render(script, brand, aspect, tag):
     return jobs
 
 
-def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None, note=None):
+def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None, note=None, searches=None):
     rules = {
         "linkedin": (f"Write the LinkedIn post, {brand['voice']['linkedin_words'][0]} to {brand['voice']['linkedin_words'][1]} words. "
                      "Short paragraphs. First line is a situation the reader recognises. End on one practical principle or a simple question. "
@@ -126,6 +126,12 @@ def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_po
                      "hashtags: 3 to 5, CamelCase with a leading #, mixing one broad tag and specific topic tags.",
         "youtube": "Write the YouTube Shorts title (under 70 characters, plain, no clickbait), a description under 100 words that "
                    "ends with the line 'Learn more: <link>', and up to 6 tags."}[platform]
+    srch = searches or {}
+    ph = (srch.get("youtube") if platform == "youtube" else srch.get("google")) or []
+    if ph:
+        rules += (" What people are searching for on " + ("YouTube" if platform == "youtube" else "Google") + " right now about this: "
+                  + "; ".join(ph[:8]) + ". Use the wording of the closest search naturally in the title and first line"
+                  + (" and include 2 or 3 of these phrases as tags" if platform == "youtube" else "") + ". Never stuff keywords.")
     pool = [p for p in (tag_pool or []) if p["rel"]][:8]
     if pool and platform != "youtube":
         rules += " Tags that are trending or relevant right now (use the ones that truly fit the topic, do not force any): " + ", ".join(p["tag"] for p in pool) + "."
