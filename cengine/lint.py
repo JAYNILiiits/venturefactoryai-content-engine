@@ -78,8 +78,8 @@ def copy_issues(platform, c, brand, evidence):
 def script_issues(script, brand, evidence):
     out, shots = [], script["shots"]
     total = sum(s["seconds"] for s in shots)
-    if not 16 <= total <= 64:
-        out.append(("error", "script", f"total {total}s; target 16 to 64s"))
+    if not 12 <= total <= 140:
+        out.append(("error", "script", f"total {total}s; target 12 to 140s"))
     for i, s in enumerate(shots, 1):
         w = f"shot{i}"
         cap = int(s["seconds"] * WPS)

@@ -6,12 +6,30 @@ from . import tags
 from .textutil import slug, words
 
 CLIP_SECONDS = (4, 6, 8)
-LENGTHS = {"short": (20, 30, "3 to 5"), "standard": (35, 45, "5 to 7"), "long": (50, 60, "7 to 9")}
+LENGTHS = {"micro": (12, 18, "3"), "short": (24, 36, "4 to 6"), "standard": (46, 60, "7 to 9"), "long": (70, 90, "10 to 12"), "xl": (100, 130, "14 to 16")}
+STYLES = {
+    "myth": "Myth vs reality: scene 1 states a common belief in the viewer's words, then show why it is wrong with one concrete example, then the better way.",
+    "before_after": "Before and after: show the painful 'before' week in specific detail, a clear turning moment, then the calmer 'after'.",
+    "mistakes": "3 mistakes: name three specific mistakes people make, one per scene or pair of scenes, then the one fix that covers them.",
+    "pov": "POV: 'POV: it's Monday and...' told in second person from inside one real workday moment, then the shift.",
+    "hot_take": "Hot take: open with a calm but bold opinion the audience half-agrees with, back it with one example, end with a fair nuance.",
+    "how_to": "Quick how-to: promise one result, then 3 short numbered steps anyone can do this week, then what to expect.",
+    "story": "Mini story: one small team, one ordinary problem, one change, one result, told like a friend telling it.",
+}
 CRAFT = ("Craft: open on a specific, recognisable moment from the viewer's own week, not a general claim. Build one idea only, with a clear "
          "before and after. Use one concrete example (a named task, a real place in the workday) and one honest insight the viewer may not have "
          "considered. Every line must earn its place; cut filler. The voiceover sounds like a calm person talking to one colleague: short sentences, "
          "contractions, no slogans, no 'imagine a world', no 'unlock', no 'game changer'. on_screen_text is a sharp 2 to 5 word headline that adds "
-         "to the voiceover rather than repeating it. Middle scenes may reuse the beat setup or turn.")
+         "to the voiceover rather than repeating it. Middle scenes may reuse the beat setup or turn. "
+         "Short-video rules that work now: the first spoken line lands the hook inside 2 seconds; every scene changes something "
+         "(a new fact, a turn, a contrast) so the viewer never feels the video stall; the last line connects back to the first so it loops.")
+
+
+def style_line(style):
+    if style in STYLES:
+        return "Format: " + STYLES[style] + " "
+    return ("Format: choose the ONE format below that best fits this idea and the trends in the evidence, and follow it closely: "
+            + " | ".join(STYLES.values()) + " ")
 SHOT_SCHEMA = {"type": "object", "required": ["beat", "subject_action", "setting", "camera", "lighting", "voiceover",
                                               "sfx", "on_screen_text", "seconds"], "properties": {
     "beat": {"type": "string", "enum": ["hook", "setup", "turn", "payoff", "cta"]},
@@ -19,7 +37,7 @@ SHOT_SCHEMA = {"type": "object", "required": ["beat", "subject_action", "setting
     "lighting": {"type": "string"}, "voiceover": {"type": "string"}, "sfx": {"type": "string"},
     "on_screen_text": {"type": "string"}, "seconds": {"type": "integer", "enum": list(CLIP_SECONDS)}}}
 SCRIPT_SCHEMA = {"title": "script", "type": "object", "required": ["title", "shots"], "properties": {
-    "title": {"type": "string"}, "shots": {"type": "array", "minItems": 3, "maxItems": 9, "items": SHOT_SCHEMA}}}
+    "title": {"type": "string"}, "shots": {"type": "array", "minItems": 3, "maxItems": 16, "items": SHOT_SCHEMA}}}
 COPY_SCHEMAS = {
     "linkedin": {"title": "copy_linkedin", "type": "object", "required": ["title", "post", "hashtags"], "properties": {
         "title": {"type": "string"}, "post": {"type": "string"}, "hashtags": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string"}}}},
@@ -33,7 +51,7 @@ def _sys(brand):
     return (f"You write for {brand['name']}: {brand['about']}\nVoice rules:\n{B.voice_block(brand)}\nReply with JSON only.")
 
 
-def write_script(llm, angle, brand, aspect, also=None, progress=None, length="standard"):
+def write_script(llm, angle, brand, aspect, also=None, progress=None, length="standard", style="auto"):
     v = brand["visual"]
     lo, hi, n = LENGTHS.get(length, LENGTHS["standard"])
     user = (f"Make a {lo} to {hi} second {aspect} explainer video script"
@@ -41,10 +59,10 @@ def write_script(llm, angle, brand, aspect, also=None, progress=None, length="st
             f"Takeaway: {angle['takeaway']}\nEvidence to rely on: {angle['evidence']}\n\n"
             f"Visual world (every shot must live inside it): {v['style']}\nRecurring motif: {v['anchors']}\n\n"
             f"Rules: {n} shots, each one continuous clip of 4, 6 or 8 seconds with ONE action and ONE camera move. "
-            "Beats in order: hook, then setup and turn (these may repeat), then payoff, then cta (optional). " + CRAFT + "  Describe concrete visible things (objects, materials, "
+            "Beats in order: hook, then setup and turn (these may repeat), then payoff, then cta (optional). " + style_line(style) + CRAFT + "  Describe concrete visible things (objects, materials, "
             "motion), not ideas. No people on camera. voiceover is a narrator: at most 2 spoken words per second of the clip. "
             "on_screen_text is at most 6 words and is added in editing. Do not invent statistics.")
-    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=2000, progress=progress)
+    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=3000, progress=progress)
 
 
 def revise_script(llm, script, comment, brand, aspect, also=None, progress=None):
@@ -54,10 +72,21 @@ def revise_script(llm, script, comment, brand, aspect, also=None, progress=None)
             f"The editor watched the video and wrote this change request:\n\"{comment}\"\n\n"
             "Apply the request. Keep every part the request does not mention as it is. Keep the same fields. "
             f"Visual world: {v['style']}\nRecurring motif: {v['anchors']}\n"
-            "Rules: 3 to 9 shots, each 4, 6 or 8 seconds, ONE action and ONE camera move per shot, beats in order hook, setup/turn (may repeat), payoff, cta (optional). " + CRAFT + " "
+            "Rules: 3 to 16 shots, each 4, 6 or 8 seconds, ONE action and ONE camera move per shot, beats in order hook, setup/turn (may repeat), payoff, cta (optional). " + CRAFT + " "
             "No people on camera. voiceover at most 2 spoken words per second of the clip. on_screen_text at most 6 words. Do not invent statistics."
             + (f" Must also work cropped to {', '.join(also)}." if also else ""))
-    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=2000, progress=progress)
+    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=3000, progress=progress)
+
+
+def length_issue(script, length):
+    """An error when the script is shorter or longer than the chosen length, so the repair round fixes it."""
+    lo, hi, n = LENGTHS.get(length, LENGTHS["standard"])
+    t = sum(s["seconds"] for s in script["shots"])
+    if t < lo:
+        return [("error", "script", f"total {t}s is too short; it must be {lo} to {hi}s. Add scenes ({n} in total) that deepen the example, keep the beats in order")]
+    if t > hi + 6:
+        return [("error", "script", f"total {t}s is too long; it must be {lo} to {hi}s. Merge or cut scenes")]
+    return []
 
 
 def snap_seconds(script):

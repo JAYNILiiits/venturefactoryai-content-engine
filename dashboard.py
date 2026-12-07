@@ -359,8 +359,10 @@ def do_make(jid, body):
         j.update(dir=name, pct=60, step="Using the built-in demo storyboard")
     else:
         cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", "1"]
-        if body.get("length") in ("short", "standard", "long"):
+        if body.get("length") in ("micro", "short", "standard", "long", "xl"):
             cmd += ["--length", body["length"]]
+        if body.get("style") in ("auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story"):
+            cmd += ["--style", body["style"]]
         for flag in ("eco", "offline"):
             if body.get(flag):
                 cmd.append("--" + flag)
@@ -383,12 +385,13 @@ def do_make(jid, body):
         aspects = list(json.loads((rd / "package.json").read_text("utf-8"))["videos"])
     except (OSError, ValueError, KeyError):
         return j.update(status="error", text="The storyboard was not written.")
-    aspects.sort(key=lambda a: a != "9:16")
+    fm = [f for f in (body.get("formats") or []) if f in ("9:16", "16:9", "1:1", "4:5")]
+    aspects = fm or sorted(aspects, key=lambda a: a != "9:16")
     for k, asp in enumerate(aspects):
         base = 60 + 40 * k // len(aspects)
         span = 40 // len(aspects)
-        j["step"] = f"Making the {asp} video"
-        cmd = [sys.executable, str(HERE / "motion.py"), str(rd), "--aspect", asp, "--quality", body.get("quality") if body.get("quality") in ("draft", "hd", "full") else ("draft" if body.get("draft") else "full")]
+        j["step"] = f"Making the {asp} video ({k + 1} of {len(aspects)})"
+        cmd = [sys.executable, str(HERE / "motion.py"), str(rd), "--aspect", asp, "--size", asp, "--quality", body.get("quality") if body.get("quality") in ("draft", "hd", "full") else ("draft" if body.get("draft") else "full")]
 
         def on2(line, base=base, span=span):
             m = re.search(r"drawing (\d+)%", line)
@@ -421,8 +424,8 @@ def save_storyboard(body):
     if asp not in pkg["videos"]:
         return 400, {"error": "unknown aspect"}
     shots_in = (body.get("script") or {}).get("shots")
-    if not isinstance(shots_in, list) or not 3 <= len(shots_in) <= 9:
-        return 400, {"error": "a storyboard needs 3 to 9 scenes"}
+    if not isinstance(shots_in, list) or not 3 <= len(shots_in) <= 16:
+        return 400, {"error": "a storyboard needs 3 to 16 scenes"}
     shots = []
     for s in shots_in:
         try:

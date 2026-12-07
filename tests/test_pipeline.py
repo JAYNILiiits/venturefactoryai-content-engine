@@ -185,6 +185,15 @@ class Tests(unittest.TestCase):
         self.assertTrue((d / "package.json").exists())  # the earlier version is kept
         self.assertGreaterEqual(sum(1 for c in Mock.calls if c[0] == "script"), 2)  # one to write, one to revise
 
+    def test_length_enforced_and_sizes(self):
+        from cengine import compose as C
+        s = {"shots": [{"seconds": 6}] * 4}
+        self.assertTrue(C.length_issue(s, "standard"))   # 24 s is too short for 45-60 s
+        self.assertFalse(C.length_issue(s, "short"))
+        self.assertFalse(C.length_issue({"shots": [{"seconds": 6}] * 9}, "standard"))
+        import motion
+        self.assertEqual(set(motion.SIZES), {"9:16", "16:9", "1:1", "4:5"})
+
     def test_hashtag_pool_and_finalize(self):
         from cengine import tags as TG
         res = {"items": [{"source": "manual:linkedin", "title": "Agents save hours #AIAgents #smallbusiness", "text": "", "heat": 0.5}],
@@ -259,6 +268,7 @@ class Tests(unittest.TestCase):
         cfg = json.loads((ROOT / "config.json").read_text("utf-8"))
         cfg["llm"]["url"] = f"http://127.0.0.1:{self.srv.server_port}"
         cfg["research"]["sources"] = ["hackernews", "mastodon", "wikipedia", "google_trends", "youtube"]
+        cfg["video_length"] = "short"
         p = Path(self.tmp) / "cfg.json"
         p.write_text(json.dumps(cfg), "utf-8")
         return str(p)
@@ -408,7 +418,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(sorted(pkg["videos"]), ["16:9", "9:16"])
         for v in pkg["videos"].values():
             self.assertEqual(v["issues"], [])                      # the shipped demo is clean against the brand rules
-            self.assertTrue(16 <= sum(j["duration_seconds"] for j in v["jobs"]) <= 32)
+            self.assertTrue(45 <= sum(j["duration_seconds"] for j in v["jobs"]) <= 60)
         D.write_package(D.OUT / "demo-1", pkg)
         shots = json.loads(json.dumps(pkg["videos"]["9:16"]["script"]["shots"]))
         shots[0]["voiceover"] = "This is a game-changer for every team!"   # banned phrase and exclamation mark

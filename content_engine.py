@@ -29,7 +29,7 @@ def log(*a):
 def repair(llm, brand, schema, obj, issues, system):
     user = ("Fix ONLY these problems in the JSON below. Keep everything else the same and keep the same fields.\n"
             f"{lint.fmt(issues)}\n\nJSON:\n{json.dumps(obj, ensure_ascii=False)}")
-    return llm.json(system, user, schema)
+    return llm.json(system, user, schema, max_tokens=3000)
 
 
 def _prog(what):
@@ -39,11 +39,11 @@ def _prog(what):
     return cb
 
 
-def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, length="standard"):
-    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script"), length=length))
+def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, length="standard", style="auto"):
+    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script"), length=length, style=style))
     for r in range(rounds + 1):
         jobs = compose.render(script, brand, aspect, tag)
-        issues = lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
+        issues = compose.length_issue(script, length) + lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
         errs = [i for i in issues if i[0] == "error"]
         if not errs or r == rounds:
             break
@@ -155,7 +155,7 @@ def build_all_video(llm, cfg, brand, ang, plats, ev):
     """One script for every aspect ratio (one model call), then the prompts are rendered per aspect."""
     aspects = list(dict.fromkeys(cfg["platforms"][p]["aspect"] for p in plats)) or ["9:16"]
     tag = lambda asp: f"{slug(ang['hook'], 24)}-{asp.replace(':', 'x')}"  # noqa: E731
-    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:], length=cfg.get("video_length", "standard"))
+    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:], length=cfg.get("video_length", "standard"), style=cfg.get("video_style", "auto"))
     vids = {aspects[0]: {"title": script["title"], "script": script, "jobs": jobs, "issues": iss}}
     for asp in aspects[1:]:
         sc = json.loads(json.dumps(script))
@@ -275,7 +275,8 @@ def main(argv=None):
     ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
     ap.add_argument("--edit", help="a finished run folder to change with --comment")
     ap.add_argument("--comment", help="what to change, in plain words")
-    ap.add_argument("--length", choices=["short", "standard", "long"], help="video length: short ~25 s, standard ~40 s, long ~55 s")
+    ap.add_argument("--style", choices=["auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story"], help="video format; auto picks the best fit")
+    ap.add_argument("--length", choices=["micro", "short", "standard", "long", "xl"], help="video length: micro 15 s, short 30 s, standard 45-60 s, long 70-90 s, xl about 2 min")
     ap.add_argument("--platform", help="with --edit and --scope posts: only this platform (linkedin, reel, short)")
     ap.add_argument("--scope", default="both", choices=["video", "posts", "both"])
     ap.add_argument("--resume", help="a run folder created by --stage angles")
@@ -290,6 +291,8 @@ def main(argv=None):
     cfg = json.loads(Path(a.config).read_text("utf-8"))
     if a.length:
         cfg["video_length"] = a.length
+    if a.style:
+        cfg["video_style"] = a.style
     if a.setup and not a.cli and not a.profile and not a.model:
         import dashboard
         return dashboard.main([])

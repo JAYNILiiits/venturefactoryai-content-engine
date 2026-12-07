@@ -102,6 +102,11 @@ class Painter:
         g = np.linspace(0, 1, H)[:, None, None]
         top, bot = np.array([240, 243, 246]), np.array([208, 215, 222])
         self.bg = Image.fromarray(np.broadcast_to((top + (bot - top) * g).astype("uint8"), (H, W, 3)).copy())
+        dt, db = np.array([34, 44, 52]), np.array([18, 24, 30])
+        self.bg_dark = Image.fromarray(np.broadcast_to((dt + (db - dt) * g).astype("uint8"), (H, W, 3)).copy())
+        self.dark = [s["beat"] in ("turn", "intro", "outro") or (s["beat"] == "payoff" and i % 2 == 0) for i, s in enumerate(shots)]
+        self.f_big = font("bold", int(u * 0.075))
+        self.f_sm = font("reg", int(u * 0.034))
         self.blob_y = self._blob((250, 196, 20), int(u * 0.75), 120)
         self.blob_g = self._blob((150, 170, 190), int(u * 0.9), 80)
         self.grid = self._grid()
@@ -112,6 +117,8 @@ class Painter:
         rng = np.random.default_rng(7)
         self.parts = [(rng.random(), rng.random(), 0.004 + rng.random() * 0.007, 0.02 + rng.random() * 0.05, rng.random() * 6.3) for _ in range(28)]
         self.cache = {}
+        self.tagline = "A collective of specialist AI companies"
+        self.end_title = "Start with one task"
 
     # ---------- sprites
     def _blob(self, rgb, r, a):
@@ -204,9 +211,9 @@ class Painter:
         d.ellipse([xe - 9, y - 9, xe + 9, y + 9], fill=(255, 236, 140, 255))
 
     # ---------- background
-    def background(self, T):
+    def background(self, T, dark=False):
         W, H, u = self.W, self.H, self.u
-        im = self.bg.copy()
+        im = (self.bg_dark if dark else self.bg).copy()
         ox, oy = int(T * 9) % self.gsp, int(T * 14) % self.gsp
         im.paste(self.grid.crop((ox, oy, ox + W, oy + H)), (0, 0), self.grid.crop((ox, oy, ox + W, oy + H)))
         bx = W * (0.5 + 0.28 * math.sin(T * 0.45))
@@ -361,9 +368,10 @@ class Painter:
         self.cache[key] = (f, lay, size)
         return self.cache[key]
 
-    def title(self, base, txt, t, dur):
+    def title(self, base, txt, t, dur, dark=False):
         if not txt:
             return
+        ink = (255, 255, 255) if dark else INK
         f, lay, size = self.title_layout(txt)
         W, H = self.W, self.H
         lh = size * 1.2
@@ -382,9 +390,9 @@ class Painter:
                     continue
                 if hi:
                     bar = ease((t - st - 0.1) / 0.45)
-                    d.rounded_rectangle([x - 8, cy + size * 0.12, x - 8 + (wd + 16) * bar, cy + size * 0.74], 8, fill=(245, 196, 0, int(255 * out)))
+                    d.rounded_rectangle([x - 8, cy - size * 0.02, x - 8 + (wd + 16) * bar, cy + size * 0.84], 8, fill=(245, 196, 0, int(255 * out)))
                 tmp = self.Image.new("RGBA", (int(wd + size), int(size * 1.6)), (0, 0, 0, 0))
-                self.Draw.Draw(tmp).text((tmp.width / 2, tmp.height / 2), w, font=f, fill=INK + (255,), anchor="mm")
+                self.Draw.Draw(tmp).text((tmp.width / 2, tmp.height / 2), w, font=f, fill=(INK if hi else ink) + (255,), anchor="mm")
                 sc = lerp(0.55, 1.0, clamp(e)) if e < 1 else 1.0 + max(0, 0.05 * math.sin(clamp(e - 1, 0, 1) * 3))
                 tmp = tmp.resize((max(1, int(tmp.width * sc)), max(1, int(tmp.height * sc))), self.Image.BILINEAR)
                 tmp.putalpha(tmp.getchannel("A").point(lambda v: int(v * clamp(e * 1.8) * out)))
@@ -446,22 +454,53 @@ class Painter:
         W, H = self.W, self.H
         return im.transform((W, H), self.Image.AFFINE, (1 / s, 0, W / 2 - W / (2 * s), 0, 1 / s, H / 2 - H / (2 * s)), resample=self.Image.BILINEAR)
 
+    def bookend(self, kind, t, dur, gT):
+        """Branded intro sting and end card."""
+        W, H, u = self.W, self.H, self.u
+        im = self.background(gT, True)
+        ov = self.Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = self.Draw.Draw(ov)
+        if kind == "intro":
+            e = ease(t / 0.9)
+            self.glowline(ov, W * 0.12, W * 0.88, H * 0.53, e, 1.2)
+            a = int(255 * clamp((t - 0.35) / 0.5) * clamp((dur - t) / 0.35))
+            d.text((W / 2, H * 0.47), "VENTUREFACTORY.AI", font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
+            d.text((W / 2, H * 0.58), self.tagline, font=self.f_sm, fill=(170, 182, 192, a), anchor="mm")
+        else:
+            e = eob(t / 0.8)
+            self.put(im, self.halo, W / 2, H * 0.42, scale=0.9, alpha=0.7 * clamp(e))
+            self.put(im, self.card["gold"], W / 2, H * 0.42 + math.sin(gT * 2) * u * 0.006, scale=lerp(0.6, 1.0, e))
+            a = int(255 * clamp((t - 0.4) / 0.5))
+            lines = wrap(self.end_title, self.f_big, W * 0.84, d)[:2]
+            for k, ln in enumerate(lines):
+                d.text((W / 2, H * 0.63 + k * self.f_big.size * 1.15), ln, font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
+            bw, bh = int(u * 0.56), int(u * 0.1)
+            y = H * 0.63 + len(lines) * self.f_big.size * 1.15 + bh * 0.4
+            d.rounded_rectangle([W / 2 - bw / 2, y, W / 2 + bw / 2, y + bh], bh // 2, fill=(245, 196, 0, a))
+            d.text((W / 2, y + bh / 2), "venturefactory.ai", font=self.f_btn, fill=INK + (a,), anchor="mm")
+        im.paste(ov, (0, 0), ov)
+        im.paste(self.vig, (0, 0), self.vig)
+        return im
+
     def frame(self, si, t, gT):
         sh = self.shots[si]
         dur = sh["seconds"]
         W, H, u = self.W, self.H, self.u
-        im = self.background(gT)
+        if sh["beat"] in ("intro", "outro"):
+            return self.bookend(sh["beat"], t, dur, gT)
+        dk = self.dark[si]
+        im = self.background(gT, dk)
         b = sh["beat"]
         if self.var[si] % 2 == 1 and b in ("setup", "turn", "hook", "payoff"):
             b = {"setup": "stack", "turn": "compare", "hook": "stack", "payoff": "compare"}[b]
         self.hero(im, b, t, dur, gT)
-        self.title(im, sh["on_screen_text"].strip(), t, dur)
+        self.title(im, sh["on_screen_text"].strip(), t, dur, dk)
         im = self.zoom(im, 1.0 + 0.045 * (t / dur) + 0.07 * (1 - ease(t / 0.45)))
         im.paste(self.vig, (0, 0), self.vig)
         self.captions(im, si, t)
         d = self.Draw.Draw(im)
         d.rectangle([0, 0, W * (self.starts[si] + t) / self.total, max(4, int(u * 0.007))], fill=YEL)
-        d.text((W / 2, H * 0.958), "VentureFactory.AI", font=self.f_mark, fill=SLATE, anchor="mm")
+        d.text((W / 2, H * 0.958), "VentureFactory.AI", font=self.f_mark, fill=(150, 162, 172) if dk else SLATE, anchor="mm")
         if t < 0.34:  # yellow wipe between scenes
             q = t / 0.34
             ov = self.Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -783,17 +822,25 @@ def build_audio(shots, tmp, music=True, voice=True, prefs=None):
     return wav, have, vlen
 
 
-def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=None, quality=None):
+SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
+
+
+def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=None, quality=None, size=None):
+    """aspect = which storyboard to use; size = output shape (defaults to the same). A 9:16 storyboard renders fine as 1:1 or 4:5."""
     prefs = load_prefs()
     music = prefs["music"] if music is None else music
     voice = prefs["voice_on"] if voice is None else voice
     d = Path(run_dir)
     pkg = json.loads((d / "package.json").read_text("utf-8"))
-    aspect = aspect or next(iter(pkg["videos"]))
-    shots = pkg["videos"][aspect]["script"]["shots"]
+    size = size or aspect
+    src = aspect if aspect in pkg["videos"] else ("9:16" if "9:16" in pkg["videos"] and size in ("1:1", "4:5", "9:16") else next(iter(pkg["videos"])))
+    aspect = size or src
+    core = pkg["videos"][src]["script"]["shots"]
+    blank = {"voiceover": "", "on_screen_text": "", "subject_action": "", "setting": "", "camera": "", "lighting": "", "sfx": ""}
+    shots = [dict(blank, beat="intro", seconds=2)] + core + [dict(blank, beat="outro", seconds=3)]
     quality = quality or ("draft" if draft else "full")
-    W, H = {"9:16": (1080, 1920), "16:9": (1920, 1080)}[aspect]
-    W, H = {"full": (W, H), "hd": (W * 2 // 3, H * 2 // 3), "draft": (W * 2 // 5 // 2 * 2, H * 2 // 5 // 2 * 2)}[quality]
+    W, H = SIZES[aspect]
+    W, H = {"full": (W, H), "hd": (W * 2 // 3 // 2 * 2, H * 2 // 3 // 2 * 2), "draft": (W * 2 // 5 // 2 * 2, H * 2 // 5 // 2 * 2)}[quality]
     fps = fps or (30 if quality == "full" else 24)
     if not tools.ensure_ffmpeg():
         raise SystemExit("ffmpeg not found. Press 'Install video tools' in the dashboard, or run: python -m pip install pillow imageio-ffmpeg numpy")
@@ -812,6 +859,8 @@ def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=None, 
         pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
                                "-c:v", "libx264", "-preset", "veryfast", "-crf", "18" if quality == "full" else "20", "-pix_fmt", "yuv420p", str(silent)], stdin=subprocess.PIPE)
         P = Painter(W, H, shots, vlen)
+        ttl = pkg["videos"][src]["script"].get("title", "").strip()
+        P.end_title = ttl if 0 < len(ttl.split()) <= 8 else "Start with one task"
         done, gT = 0, 0.0
         for si, sh in enumerate(shots):
             for f in range(int(sh["seconds"] * fps)):
@@ -841,6 +890,7 @@ def main(argv=None):
     ap.add_argument("--preview", help="say this sentence with the saved voice settings and write state/preview.wav")
     ap.add_argument("--aspect")
     ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--size", choices=list(SIZES), help="output shape; default = same as --aspect")
     ap.add_argument("--quality", choices=["draft", "hd", "full"], help="draft 432p, hd 720p, full 1080p (default)")
     ap.add_argument("--no-music", action="store_true")
     ap.add_argument("--no-voice", action="store_true")
@@ -861,7 +911,7 @@ def main(argv=None):
         return 0
     if not a.run_dir:
         ap.error("give a run folder")
-    render(a.run_dir, a.aspect, a.draft, False if a.no_music else None, False if a.no_voice else None, quality=a.quality)
+    render(a.run_dir, a.aspect, a.draft, False if a.no_music else None, False if a.no_voice else None, quality=a.quality, size=a.size)
     return 0
 
 
