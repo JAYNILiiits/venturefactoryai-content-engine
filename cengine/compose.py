@@ -1,4 +1,6 @@
 """Script -> shot list -> video-model prompts (Veo-style: one directed shot per clip) and platform copy."""
+import json
+
 from . import brand as B
 from . import tags
 from .textutil import slug, words
@@ -38,6 +40,19 @@ def write_script(llm, angle, brand, aspect, also=None, progress=None):
     return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=1100, progress=progress)
 
 
+def revise_script(llm, script, comment, brand, aspect, also=None, progress=None):
+    """Apply an editor's plain-language comment to an existing script. Everything the comment does not touch stays as it is."""
+    v = brand["visual"]
+    user = (f"Here is the current {aspect} explainer video script as JSON:\n{json.dumps(script, ensure_ascii=False)}\n\n"
+            f"The editor watched the video and wrote this change request:\n\"{comment}\"\n\n"
+            "Apply the request. Keep every part the request does not mention as it is. Keep the same fields. "
+            f"Visual world: {v['style']}\nRecurring motif: {v['anchors']}\n"
+            "Rules: 3 to 5 shots, each 4, 6 or 8 seconds, ONE action and ONE camera move per shot, beats in order hook, setup, turn, payoff (cta optional). "
+            "No people on camera. voiceover at most 2 spoken words per second of the clip. on_screen_text at most 6 words. Do not invent statistics."
+            + (f" Must also work cropped to {', '.join(also)}." if also else ""))
+    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=1100, progress=progress)
+
+
 def snap_seconds(script):
     for s in script["shots"]:
         s["seconds"] = min(CLIP_SECONDS, key=lambda c: abs(c - s["seconds"]))
@@ -65,7 +80,7 @@ def render(script, brand, aspect, tag):
     return jobs
 
 
-def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None):
+def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None, note=None):
     rules = {
         "linkedin": (f"Write the LinkedIn post, {brand['voice']['linkedin_words'][0]} to {brand['voice']['linkedin_words'][1]} words. "
                      "Short paragraphs. First line is a situation the reader recognises. End on one practical principle or a simple question. "
@@ -81,7 +96,8 @@ def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_po
     user = (f"{rules}\n\nHook: {angle['hook']}\nPoint: {angle['point']}\nTakeaway: {angle['takeaway']}\n"
             f"Video voiceover: {' '.join(s['voiceover'] for s in script['shots'])}\n"
             f"Examples of our tone (do not copy): {' | '.join(B.sample_hooks(posts))}\n"
-            "Do not invent statistics, offers or quotes.")
+            "Do not invent statistics, offers or quotes."
+            + (f"\nThe editor asked for this change, apply it: {note}" if note else ""))
     out = llm.json(_sys(brand), user, COPY_SCHEMAS[platform], max_tokens=650, progress=progress)
     if platform in ("linkedin", "instagram"):
         lo, hi = brand["voice"]["hashtags"]["count"] if platform == "linkedin" else (3, 5)

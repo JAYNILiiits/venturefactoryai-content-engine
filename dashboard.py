@@ -30,6 +30,7 @@ JOBS = {}
 LOCK = threading.Lock()
 TOKEN = secrets.token_urlsafe(16)
 PLATFORMS = ("linkedin", "reel", "short")
+VERSION = (HERE / "VERSION").read_text().strip() if (HERE / "VERSION").exists() else "dev"
 
 
 def cfg():
@@ -67,9 +68,37 @@ def state():
         inst = p["model"] in have
         rows.append(dict(speed=bench.get(p["model"]), id=p["id"], name=p["name"], model=p["model"], gb=p["est_gb"], licence=p["licence"], blurb=p["blurb"],
                          fit=f, suggested=p["id"] == rec, installed=inst))
-    return dict(hw=hw, ollama_installed=bool(shutil.which("ollama")), ollama_running=up, free_gb=round(P.free_gb(str(HERE)), 1),
+    return dict(version=VERSION, hw=hw, ollama_installed=bool(shutil.which("ollama")), ollama_running=up, free_gb=round(P.free_gb(str(HERE)), 1),
                 profiles=rows, selected=sel.get("profile") or "", eco=bool(sel.get("eco")), suggested=rec,
                 jobs={k: {x: v[x] for x in ("kind", "status", "text", "pct", "dir")} for k, v in JOBS.items()}, runs=runs())
+
+
+def posts_text(pkg):
+    lab = {"linkedin": "LINKEDIN", "reel": "INSTAGRAM", "short": "YOUTUBE SHORTS"}
+    out = []
+    for k, c in (pkg.get("copy") or {}).items():
+        x = c["copy"]
+        if k == "short":
+            out.append(f"== {lab[k]} ==\nTitle: {x['title']}\n\n{x['description']}\n\nTags: {', '.join(x.get('tags', []))}")
+        else:
+            out.append(f"== {lab.get(k, k).upper()} ==\n" + (f"Title: {x['title']}\n\n" if x.get("title") else "") + (x.get("post") or x.get("caption", "")) + "\n\n" + " ".join(x.get("hashtags", [])))
+    return "\n\n\n".join(out) + "\n"
+
+
+def make_bundle(name):
+    import io
+    import zipfile
+    d = OUT / Path(name).name
+    pkg = json.loads((d / "package.json").read_text("utf-8"))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(d.glob("video-*.mp4")) + sorted(d.glob("video-*.jpg")):
+            z.write(f, f.name)
+        z.writestr("posts.txt", posts_text(pkg))
+        for f in ("package.md", "video_jobs.jsonl"):
+            if (d / f).exists():
+                z.write(d / f, f)
+    return buf.getvalue()
 
 
 def runs():
@@ -234,7 +263,24 @@ def do_make(jid, body):
     j["videos"] = []
     j["step"] = "Starting"
     ce = str(HERE / "content_engine.py")
-    if body.get("demo"):
+    if body.get("rerender"):
+        j.update(dir=Path(body["rerender"]).name, pct=60, step="Using the saved storyboard")
+    elif body.get("edit_of"):
+        cmd = [sys.executable, ce, "--edit", str(OUT / Path(body["edit_of"]).name), "--comment", body["comment"], "--scope", body.get("scope", "both")]
+        if body.get("eco"):
+            cmd.append("--eco")
+        en = {1: "Rewriting the storyboard", 2: "Rewriting the posts"}
+
+        def on_e(line):
+            m = re.match(r"^(\d)/2", line)
+            if m:
+                j["step"], j["pct"] = en[int(m.group(1))], int(m.group(1)) * 25
+        rc = _stream(j, cmd, on_e)
+        if rc is None:
+            return
+        if rc not in (0, 2) or not j["dir"]:
+            return j.update(status="error", text=friendly(next((l[6:] for l in reversed(j["log"]) if l.startswith("ERROR:")), j["log"][-1] if j["log"] else f"exit {rc}")))
+    elif body.get("demo"):
         name = time.strftime("%Y%m%d-%H%M") + "-demo-video"
         write_package(OUT / name, DEMO.build_package())
         j.update(dir=name, pct=60, step="Using the built-in demo storyboard")
@@ -387,6 +433,25 @@ class H(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path.startswith("/media/"):
             return self._media(path)
+        if path.startswith("/api/bundle/"):
+            from urllib.parse import parse_qs, urlparse
+            n = Path(path.rsplit("/", 1)[1]).name
+            if parse_qs(urlparse(self.path).query).get("t", [""])[0] != TOKEN or not (OUT / n / "package.json").exists():
+                return self._send(404, {"error": "not found"})
+            b = make_bundle(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Content-Disposition", f'attachment; filename="{n}.zip"')
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if path == "/api/preview.wav":
+            from urllib.parse import parse_qs, urlparse
+            f = STATE / "preview.wav"
+            if parse_qs(urlparse(self.path).query).get("t", [""])[0] != TOKEN or not f.exists():
+                return self._send(404, {"error": "not found"})
+            return self._send(200, f.read_bytes(), "audio/wav")
         if path == "/":
             html = (HERE / "ui.html").read_text("utf-8").replace("__TOKEN__", TOKEN)
             return self._send(200, html.encode("utf-8"), "text/html")
@@ -396,6 +461,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, net())
         if path == "/api/tools":
             return self._send(200, tools.status())
+        if path == "/api/prefs":
+            import motion
+            return self._send(200, {"prefs": motion.load_prefs(), "voices": motion.list_voices(), "engine": motion.voice_engine()})
         if path == "/api/state":
             return self._send(200, state())
         if path.startswith("/api/job/"):
@@ -478,6 +546,54 @@ class H(BaseHTTPRequestHandler):
                 jid = new_job("run")
             threading.Thread(target=do_run, args=(jid, dict(body, idea=idea, platforms=plats, top=top)), daemon=True).start()
             return self._send(200, {"job": jid})
+        if path == "/api/edit":
+            src = OUT / Path(str(body.get("run", ""))).name
+            comment = str(body.get("comment", "")).strip()
+            if not (src / "package.json").exists():
+                return self._send(404, {"error": "run not found"})
+            if not body.get("rerender") and not (3 <= len(comment) <= 1500):
+                return self._send(400, {"error": "Write what to change (a sentence is enough)."})
+            out_ = body.get("output", "both")
+            if out_ != "posts":
+                ts = tools.status()
+                if not (ts["ffmpeg"] and ts["pillow"]):
+                    return self._send(200, {"need_tools": True})
+            if not body.get("rerender"):
+                nm = need_model()
+                if nm:
+                    return self._send(200, {"need_model": nm["model"], "gb": nm["est_gb"], "name": nm["name"], "no_ollama": bool(nm.get("no_ollama"))})
+            with LOCK:
+                if any(j["kind"] in ("run", "make") and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "a run is already going"})
+                jid = new_job("make")
+            b = dict(body, output=out_, edit_of=None if body.get("rerender") else src.name, rerender=src.name if body.get("rerender") else None,
+                     comment=comment, scope=body.get("scope", "both") if body.get("scope") in ("video", "posts", "both") else "both")
+            threading.Thread(target=do_make, args=(jid, b), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/open":
+            f = OUT / Path(str(body.get("run", ""))).name
+            if not f.is_dir():
+                return self._send(404, {"error": "not found"})
+            try:
+                if sys.platform == "win32":
+                    os.startfile(str(f))  # noqa: S606
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", str(f)])
+                else:
+                    subprocess.Popen(["xdg-open", str(f)])
+            except OSError as e:
+                return self._send(500, {"error": str(e)})
+            return self._send(200, {"ok": True, "path": str(f)})
+        if path == "/api/prefs":
+            import motion
+            return self._send(200, {"prefs": motion.save_prefs(body), "voices": motion.list_voices()})
+        if path == "/api/voice/preview":
+            import motion
+            motion.save_prefs(body) if body.get("voice") else None
+            r = subprocess.run([sys.executable, str(HERE / "motion.py"), "--preview", "Most teams spend their best hours on the same small tasks. Agents can take that part on."],
+                               capture_output=True, text=True, cwd=str(HERE), timeout=120, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            ok = "PREVIEW=" in (r.stderr or "")
+            return self._send(200, {"ok": ok, "error": "" if ok else ((r.stderr or "").strip().splitlines() or ["No voice engine found."])[-1][:200]})
         if path == "/api/make":
             idea = str(body.get("idea", "")).strip()
             if not body.get("demo") and (not idea or len(idea) > 2000):

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VentureFactory.AI Content Engine</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f2933'/%3E%3Crect x='6' y='21' width='20' height='3' rx='1.5' fill='%23f5c400'/%3E%3Crect x='9' y='7' width='14' height='12' rx='2' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{--btnt:#fff;--ink:#1f2933;--slate:#58656f;--line:#dfe4e8;--bg:#f4f6f8;--card:#fff;--yellow:#f5c400;--ok:#2f7d4f;--warn:#a86a00;--bad:#b3392f}
 [data-theme=dark]{--ink:#e8edf1;--slate:#9aa7b2;--line:#2b343c;--bg:#0f1418;--card:#171d23;--btnt:#0f1418;--ok:#5fc08a;--warn:#e0a43a;--bad:#ef7b70}
@@ -71,15 +72,27 @@ footer{margin-top:36px;display:flex;justify-content:space-between;color:var(--sl
 <header><div><h1>VentureFactory.AI <span>Content Engine</span></h1><div class="strip" id="hw"></div></div><button class="ghost" id="theme" title="Switch light and dark">Dark mode</button></header>
 <main>
 <div id="banner"></div>
-<section class="mk" id="mk"><h2>Make my video</h2><div class="note">Type your idea in about 3 lines. You get a finished video (voice, captions, music) plus LinkedIn, Instagram and YouTube posts.</div>
-<textarea id="mkidea" placeholder="Example: Small teams lose hours every week to the same repetitive tasks. Agents can take the predictable part. People keep the judgment."></textarea>
+<section class="mk" id="mk"><div class="steps" id="setup" aria-label="Setup status" style="margin:0 0 12px"></div><h2>Make my video</h2><div class="note">Type your idea in about 3 lines. You get a finished video (voice, captions, music) plus LinkedIn, Instagram and YouTube posts.</div>
+<textarea id="mkidea" aria-label="Your idea" placeholder="Example: Small teams lose hours every week to the same repetitive tasks. Agents can take the predictable part. People keep the judgment."></textarea>
 <details class="adv" style="margin-top:6px"><summary>Add trending posts to learn from (optional)</summary><textarea id="mktr" style="min-height:80px;font-size:14px" placeholder="Paste a few top LinkedIn or Instagram posts or captions in your niche, separate each with a blank line. Numbers like 1,204 reactions or 50k views count as heat. Stays on this computer."></textarea><div class="note">LinkedIn and Instagram have no open feed, so paste what you see trending. Live public sources (Hacker News, Mastodon, Wikipedia, Google Trends, YouTube, Instagram with your own API key) are used automatically.</div></details>
-<div class="row" style="margin-top:12px"><label class="note" style="display:flex;gap:6px;align-items:center">I want <select id="mkout" style="width:auto"><option value="both">Video + posts</option><option value="video">Video only</option><option value="posts">Script + posts only</option></select></label><button id="mkgo">Make my video</button><button class="ghost" id="mkdemo">Try it without a model (demo)</button><label class="chk" style="margin:0"><input type="checkbox" id="mkfast"> Fast draft (smaller video)</label><label class="chk" style="margin:0"><input type="checkbox" id="mkoff"> Skip live trend sources</label><span class="note" id="mkstat"></span></div>
+<div class="row" style="margin-top:12px"><label class="note" style="display:flex;gap:6px;align-items:center">I want <select id="mkout" style="width:auto"><option value="both">Video + posts</option><option value="video">Video only</option><option value="posts">Script + posts only</option></select></label><button id="mkgo">Make my video</button><button class="ghost" id="mkdemo">Try it without a model (demo)</button><label class="chk" style="margin:0"><input type="checkbox" id="mkfast"> Fast draft (smaller video)</label><label class="chk" style="margin:0"><input type="checkbox" id="mkoff"> Skip live trend sources</label><span class="note" id="mkstat" role="status" aria-live="polite"></span></div>
+<details class="adv" id="vset"><summary>Voice and music</summary>
+<div class="row" style="margin:6px 0"><label class="chk"><input type="checkbox" id="pvon" checked> Voiceover</label><label class="chk"><input type="checkbox" id="pmus" checked> Music</label>
+<select id="pvoice" style="width:auto;max-width:300px"></select><label class="note" style="display:flex;gap:6px;align-items:center">Speed <input type="range" id="pspd" min="0.8" max="1.25" step="0.05" value="1" style="width:110px"><span id="pspdv">1.0x</span></label>
+<button class="ghost" id="pprev">Hear it</button><audio id="paud" controls style="height:32px;display:none"></audio></div></details>
 <div class="note" id="mkvoice" style="margin-top:8px"></div>
 <div id="mkneed"></div>
 <div class="steps" id="mksteps" style="display:none"></div><div class="bar" id="mkbar" style="display:none"><i></i></div>
 <details class="adv" id="mklogd" style="display:none" open><summary id="mklogs">What is happening now</summary><div class="log" id="mklog"></div></details>
-<div class="vids" id="mkvids"></div><div id="mkposts"></div></section>
+<div class="vids" id="mkvids"></div>
+<div class="row" id="mkdl" style="display:none;margin:12px 0 0"><button class="ghost" id="mkzip">Download everything (zip)</button><button class="ghost" id="mkopen">Open the folder</button></div>
+<div class="pcard" id="mkedit" style="display:none"><h4><span>Change something</span><span class="note" id="edver"></span></h4>
+<textarea id="edtxt" style="min-height:70px;font-size:15px" placeholder="Write what to change, like a note to an editor. Example: make the hook punchier, shorten the title, and make the last scene about starting with a conversation."></textarea>
+<div class="chips" style="margin:6px 0"><span class="chip" data-edchip="Punchier hook">Punchier hook</span><span class="chip" data-edchip="Shorter title">Shorter title</span><span class="chip" data-edchip="Calmer, more human tone">Calmer, more human tone</span><span class="chip" data-edchip="Make it faster">Make it faster</span><span class="chip" data-edchip="Add a clear call to action">Add a clear call to action</span><span class="chip" data-edchip="Simpler words">Simpler words</span><span class="chip" data-edchip="Make the posts shorter">Make the posts shorter</span></div>
+<div class="row"><label class="note" style="display:flex;gap:6px;align-items:center">Change <select id="edscope" style="width:auto"><option value="both">Video and posts</option><option value="video">Video only</option><option value="posts">Posts only</option></select></label>
+<button id="edgo">Apply my comment</button><button class="ghost" id="edre" title="Uses the same storyboard with your current voice and music settings">Re-render only (new voice or music)</button></div>
+<div class="note" style="margin-top:6px">Each change is saved as a new version. The earlier one stays in the Results list under Advanced.</div></div>
+<div id="mkposts"></div></section>
 <details class="adv" id="adv"><summary>Advanced: choose the model, pick angles, edit the storyboard scene by scene</summary>
 
 <h2>1 &nbsp;Choose a model</h2>
@@ -115,7 +128,7 @@ footer{margin-top:36px;display:flex;justify-content:space-between;color:var(--sl
 <div class="panel"><div class="row" style="margin:0 0 6px"><select id="runs" style="max-width:520px"></select></div><div id="result" class="note">No runs yet.</div></div>
 
 </details>
-<footer><span>Runs only on this computer. To remove everything: run uninstall.ps1 (Windows) or uninstall.sh (Mac).</span><button class="ghost" id="quit">Quit dashboard</button></footer>
+<footer><span>Runs only on this computer. <span id="ver"></span> To remove everything: run uninstall.ps1 (Windows) or uninstall.sh (Mac).</span><button class="ghost" id="quit">Quit dashboard</button></footer>
 </main>
 <script>
 (function(){let t=null;try{t=localStorage.getItem("vf-theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();
@@ -244,19 +257,21 @@ refresh().then(()=>{if(S.runs.length)loadRun()});
 
 const STEPS=["Reading the trends","Finding the best angle","Writing the storyboard","Writing the posts","Checking the brand rules","Making the 9:16 video","Making the 16:9 video"];
 let mkJob=null,mkT=null,mkT0=0;
-async function mkStart(demo){$("#mkneed").innerHTML="";$("#mkvids").innerHTML=$("#mkposts").innerHTML="";
- const r=await api("/api/make",{idea:$("#mkidea").value,demo:!!demo,draft:$("#mkfast").checked,eco:$("#eco")?$("#eco").checked:false,output:$("#mkout").value,trends:$("#mktr").value,offline:$("#mkoff").checked});
+async function mkStart(demo){await mkSend("/api/make",{idea:$("#mkidea").value,demo:!!demo,trends:$("#mktr").value,offline:$("#mkoff").checked})}
+async function mkEdit(rerender){if(!window._mkdir)return;await mkSend("/api/edit",{run:window._mkdir,rerender:!!rerender,comment:$("#edtxt").value,scope:$("#edscope").value})}
+async function mkSend(url,body){$("#mkneed").innerHTML="";$("#mkvids").innerHTML=$("#mkposts").innerHTML="";$("#mkedit").style.display=$("#mkdl").style.display="none";$("#mkstat").textContent="";
+ const r=await api(url,Object.assign({draft:$("#mkfast").checked,eco:$("#eco")?$("#eco").checked:false,output:$("#mkout").value},body));
  if(r.need_tools){$("#mkneed").innerHTML='<div class="banner"><b>Video tools needed (one time).</b> This adds Pillow and a built-in ffmpeg, about 80 MB, no admin rights. <button id="mktools" style="margin-left:8px">Install video tools</button></div>';return}
  if(r.error){$("#mkstat").textContent=r.error;$("#mkstat").className="note err";return}
  if(r.need_model){$("#mkneed").innerHTML=r.no_ollama?'<div class="banner">Ollama is not installed yet. Run install.ps1 / install.sh once, then try again.</div>':'<div class="banner"><b>One-time download needed.</b> The '+esc(r.name)+' model ('+esc(r.need_model)+', about '+r.gb+' GB) is not on this computer yet. <button id="mkdl" data-model="'+esc(r.need_model)+'" style="margin-left:8px">Download '+r.gb+' GB</button> <button class="ghost" onclick="$(\'#adv\').open=true;$(\'#models\').scrollIntoView()">Choose a different model</button></div>';return}
- mkJob=r.job;mkT0=Date.now();$("#mklogd").style.display="block";$("#mkgo").disabled=$("#mkdemo").disabled=true;$("#mkstat").className="note";$("#mksteps").style.display=$("#mkbar").style.display="flex";$("#mkbar").style.display="block";mkT=setInterval(mkPoll,900);mkPoll()}
+ mkJob=r.job;mkT0=Date.now();$("#mklogd").style.display="block";$("#mkgo").disabled=$("#mkdemo").disabled=$("#edgo").disabled=$("#edre").disabled=true;$("#mkstat").className="note";$("#mksteps").style.display=$("#mkbar").style.display="flex";$("#mkbar").style.display="block";mkT=setInterval(mkPoll,900);mkPoll()}
 async function mkPoll(){const j=await api("/api/job/"+mkJob);const i=STEPS.indexOf(j.step);
  $("#mksteps").innerHTML=STEPS.map((x,k)=>`<span class="${j.status==="done"||k<i?"dn":k===i?"on":""}">${esc(x.replace("Making the ","Video "))}</span>`).join("");
  $("#mkbar i").style.width=(j.pct||3)+"%";const sec=Math.round((Date.now()-mkT0)/1000);$("#mkstat").textContent=j.status==="running"?(j.step||"Working")+"... "+sec+" s":"";
  const lg=$("#mklog");lg.textContent=(j.log||[]).join("\n")||"Starting...";lg.scrollTop=lg.scrollHeight;$("#mklogs").textContent="What is happening now: "+(j.text||"");
- if(j.status==="running")return;clearInterval(mkT);$("#mkgo").disabled=$("#mkdemo").disabled=false;
+ if(j.status==="running")return;clearInterval(mkT);$("#mkgo").disabled=$("#mkdemo").disabled=$("#edgo").disabled=$("#edre").disabled=false;
  if(j.status!=="done"){$("#mkstat").textContent="Stopped: "+(j.text||"");$("#mkstat").className="note err";return}
- $("#mkstat").textContent="Done in "+Math.round((Date.now()-mkT0)/1000)+" s.";const out=$("#mkout").value;const base="/media/"+encodeURIComponent(j.dir)+"/";
+ window._mkdir=j.dir;$("#mkedit").style.display="block";$("#mkdl").style.display="flex";$("#edver").textContent="Version: "+j.dir;$("#mkstat").textContent="Done in "+Math.round((Date.now()-mkT0)/1000)+" s.";const out=$("#mkout").value;const base="/media/"+encodeURIComponent(j.dir)+"/";
  $("#mkvids").innerHTML=out==="posts"?"":(j.videos||[]).map(v=>`<figure><video controls playsinline poster="${base+v.file.replace('.mp4','.jpg')}?t=${T}" class="${v.aspect==="16:9"?"h":""}" src="${base+v.file}?t=${T}"></video><a href="${base+v.file}?t=${T}&dl=1" download>Download ${v.aspect} video</a></figure>`).join("");
  const r=await api("/api/package/"+encodeURIComponent(j.dir));const cp=(r.package||{}).copy||{};
  const lab={linkedin:"LinkedIn",reel:"Instagram",short:"YouTube Shorts"};const why={};(r.package.tag_pool||[]).forEach(p=>why[p.tag.toLowerCase()]=p);
@@ -276,9 +291,35 @@ $("#mkgo").onclick=()=>mkStart(false);$("#mkdemo").onclick=()=>mkStart(true);
 $("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("vf-theme",t)}catch(e){}$("#theme").textContent=t==="dark"?"Light mode":"Dark mode"};
 $("#theme").textContent=document.documentElement.dataset.theme==="dark"?"Light mode":"Dark mode";
 document.addEventListener("click",async e=>{const d=e.target.dataset;
- if(e.target.id==="mkvoicebtn"){const r=await api("/api/voice/install",{});if(r.error){$("#mkstat").textContent=r.error;return}e.target.disabled=true;const t=setInterval(async()=>{const j=await api("/api/job/"+r.job);e.target.textContent=j.status==="running"?(j.text||"Installing..."):j.status==="done"?"Ready":"Failed: "+j.text;if(j.status!=="running"){clearInterval(t);if(j.status==="done")voiceRow();else e.target.disabled=false}},1000)}
+ if(e.target.id==="mkvoicebtn"){const r=await api("/api/voice/install",{});if(r.error){$("#mkstat").textContent=r.error;return}e.target.disabled=true;const t=setInterval(async()=>{const j=await api("/api/job/"+r.job);e.target.textContent=j.status==="running"?(j.text||"Installing..."):j.status==="done"?"Ready":"Failed: "+j.text;if(j.status!=="running"){clearInterval(t);if(j.status==="done"){voiceRow();loadPrefs()}else e.target.disabled=false}},1000)}
  if(e.target.id==="mktools"){const r=await api("/api/tools/install",{});e.target.disabled=true;e.target.textContent="Installing...";const t=setInterval(async()=>{const j=await api("/api/job/"+r.job);if(j.status!=="running"){clearInterval(t);if(j.status==="done"){$("#mkneed").innerHTML='<div class="banner">Video tools ready. Press Make my video.</div>'}else{e.target.disabled=false;e.target.textContent="Try again";$("#mkstat").textContent=j.text;$("#mkstat").className="note err"}}},1000)}
  if(d.cpt!==undefined){const old=e.target.textContent;await navigator.clipboard.writeText(d.cpt);e.target.textContent="Copied";setTimeout(()=>e.target.textContent=old,1200)}
  if(d.model&&e.target.id==="mkdl"){const r=await api("/api/pull",{model:d.model});if(r.error){$("#mkstat").textContent=r.error;return}
   e.target.disabled=true;const id=r.job;const t=setInterval(async()=>{const j=await api("/api/job/"+id);e.target.textContent=j.status==="running"?"Downloading "+(j.pct||0)+"%":j.status==="done"?"Ready. Press Make my video":"Failed: "+(j.text||"");if(j.status!=="running"){clearInterval(t);e.target.disabled=false;if(j.status==="done")$("#mkneed").innerHTML=""}},1000)}});
+
+async function loadPrefs(){const r=await api("/api/prefs");const p=r.prefs;const sel=$("#pvoice");
+ sel.innerHTML='<option value="auto">Best available</option>'+r.voices.map(v=>`<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+ sel.value=[...sel.options].some(o=>o.value===p.voice)?p.voice:"auto";$("#pspd").value=p.speed;$("#pspdv").textContent=Number(p.speed).toFixed(2).replace(/0$/,"")+"x";$("#pvon").checked=p.voice_on;$("#pmus").checked=p.music}
+const prefBody=()=>({voice:$("#pvoice").value,speed:+$("#pspd").value,voice_on:$("#pvon").checked,music:$("#pmus").checked});
+for(const id of ["pvoice","pspd","pvon","pmus"])$("#"+id).onchange=async()=>{$("#pspdv").textContent=Number($("#pspd").value).toFixed(2).replace(/0$/,"")+"x";await api("/api/prefs",prefBody())};
+$("#pprev").onclick=async()=>{const b=$("#pprev");b.disabled=true;b.textContent="Making a sample...";const r=await api("/api/voice/preview",prefBody());b.disabled=false;b.textContent="Hear it";
+ if(!r.ok){$("#mkstat").textContent=r.error||"No voice available";$("#mkstat").className="note err";return}const a=$("#paud");a.style.display="inline-block";a.src="/api/preview.wav?t="+T+"&x="+Date.now();a.play()};
+loadPrefs();
+$("#edgo").onclick=()=>mkEdit(false);$("#edre").onclick=()=>mkEdit(true);
+document.addEventListener("click",e=>{const c=e.target.dataset.edchip;if(c){const t=$("#edtxt");t.value=(t.value?t.value.trim()+" ":"")+c+".";}});
+
+function renderSetup(tl){if(!S)return;$("#ver").textContent="v"+(S.version||"");const sel=S.profiles.find(p=>p.id===(S.selected||S.suggested))||{};
+ const it=(ok,label,hint)=>`<span class="${ok?"dn":"on"}" title="${esc(hint||"")}">${ok?"&#10003; ":"&#9679; "}${esc(label)}</span>`;
+ $("#setup").innerHTML=it(S.ollama_installed,S.ollama_installed?"Ollama installed":"Ollama missing","Install: winget install Ollama.Ollama or brew install ollama")+
+  it(!!sel.installed,sel.installed?"Model ready: "+(sel.model||""):"Model not downloaded ("+(sel.model||"")+")","Press Make my video and it will ask before downloading")+
+  it(tl&&tl.ffmpeg&&tl.pillow,tl&&tl.ffmpeg&&tl.pillow?"Video tools ready":"Video tools missing","Press Make my video and it will offer to install them")+
+  it(tl&&tl.voice==="natural",tl&&tl.voice==="natural"?"Natural voice":"Basic voice","Optional: Get natural voice under Voice and music")}
+async function setupRefresh(){try{renderSetup(await api("/api/tools"))}catch(e){}}
+const _ref=refresh;refresh=async function(){await _ref();setupRefresh()};
+setupRefresh();
+try{$("#mkidea").value=localStorage.getItem("vf-idea")||""}catch(e){}
+$("#mkidea").addEventListener("input",()=>{try{localStorage.setItem("vf-idea",$("#mkidea").value)}catch(e){}});
+$("#mkidea").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!$("#mkgo").disabled)$("#mkgo").click()});
+$("#mkzip").onclick=()=>{location.href="/api/bundle/"+encodeURIComponent(window._mkdir)+"?t="+T};
+$("#mkopen").onclick=async()=>{const r=await api("/api/open",{run:window._mkdir});$("#mkstat").textContent=r.ok?"Opened "+r.path:(r.error||"Could not open the folder");$("#mkstat").className="note"+(r.ok?"":" err")};
 </script></body></html>

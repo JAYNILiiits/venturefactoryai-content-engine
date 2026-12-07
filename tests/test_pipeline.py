@@ -169,6 +169,22 @@ class Tests(unittest.TestCase):
         self.assertFalse(q.spend(1))
         research.STATE = Path(self.tmp) / "state"
 
+    def test_edit_by_comment_makes_new_version(self):
+        Mock.calls.clear()
+        out = Path(self.tmp) / "out_edit"
+        Mock.models[:] = ["qwen2.5:3b"]
+        base = ["--out", str(out), "--model", "qwen2.5:3b", "--yes", "--config", self._cfg()]
+        self.assertEqual(vf.main(["Show how AI can take repetitive work off a team's plate"] + base), 0)
+        d = next(out.iterdir())
+        rc = vf.main(["--edit", str(d), "--comment", "Make the hook punchier and the posts shorter", "--scope", "both"] + base)
+        self.assertIn(rc, (0, 2))
+        v2 = out / (d.name + "-v2")
+        self.assertTrue((v2 / "package.json").exists())
+        pkg = json.loads((v2 / "package.json").read_text("utf-8"))
+        self.assertEqual(pkg["edits"][0]["comment"], "Make the hook punchier and the posts shorter")
+        self.assertTrue((d / "package.json").exists())  # the earlier version is kept
+        self.assertGreaterEqual(sum(1 for c in Mock.calls if c[0] == "script"), 2)  # one to write, one to revise
+
     def test_hashtag_pool_and_finalize(self):
         from cengine import tags as TG
         res = {"items": [{"source": "manual:linkedin", "title": "Agents save hours #AIAgents #smallbusiness", "text": "", "heat": 0.5}],

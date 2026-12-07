@@ -19,9 +19,22 @@ curl -fsSL https://raw.githubusercontent.com/JAYNILiiits/venturefactoryai-conten
 ```
 The one-paste commands need the repo to be public. A private repo works too: clone it and run `python content_engine.py --setup`.
 
+## Quick start (Windows, then Mac)
+1. Install: paste the one-line command from the top of this file (PowerShell on Windows, Terminal on Mac). It installs Python, Ollama, ffmpeg, Pillow and numpy if missing, then opens the dashboard.
+2. Later runs: double-click `dashboard.bat` (Windows) or `dashboard.sh` (Mac). The page opens at http://127.0.0.1:8765.
+3. Check the strip at the top of the page. Green ticks mean ready. A dot means that part is missing; pressing **Make my video** offers to fix it.
+4. Type your idea in about 3 lines. Optional: open "Add trending posts" and paste a few top LinkedIn or Instagram posts from your niche.
+5. Choose what you want (Video + posts, Video only, or Script + posts only) and press **Make my video**. The first time it asks before downloading a model and shows the size.
+6. Watch the live steps. When it finishes, play the video, copy each post (title, caption, hashtags have their own Copy buttons), or press **Download everything (zip)**.
+7. Not right yet? Write what to change in "Change something" (for example: make the hook punchier) and press **Apply my comment**. Each change is saved as a new version. Changed only the voice or music? Press **Re-render only**.
+8. Voice: open "Voice and music" to pick a voice, speed, turn voice or music off, and press **Hear it**. **Get natural voice** installs a better offline voice (about 90 MB, one time).
+9. No model yet? **Try it without a model (demo)** shows the whole flow with a built-in example.
+
 ## Make a video from 3 lines
-Open the dashboard, type your idea in the top box, press **Make my video**. It researches, picks the best angle, writes the storyboard and posts, then renders a finished video (voice, captions, music) in 9:16 and 16:9, plays it in the page and offers a download. If the model is not on the computer it asks first and shows the size; nothing downloads on its own. **Try it without a model** uses the built-in demo storyboard.
-The video is designed motion graphics in the VentureFactory.AI look, made locally by `motion.py` (needs Pillow and ffmpeg, no GPU). It is not AI-generated footage; for that use `render.py` with a video model. Voice uses the computer's own voice (Windows speech, Mac `say`, or Kokoro if set in render.json). Quality of that voice is not measured here.
+Open the dashboard, type your idea in the top box, press **Make my video**. It researches, picks the best angle, writes the storyboard and posts, then renders a finished video (voice, captions, music) in 9:16 and 16:9, plays it in the page and offers a download. If the model is not on the computer it asks first and shows the size; nothing downloads on its own.
+The video is designed motion graphics in the VentureFactory.AI look, made locally by `motion.py` (needs Pillow, numpy and ffmpeg, no GPU). It is not AI-generated footage; for that use `render.py` with a video model. Voice quality depends on the voice you pick and has not been measured here.
+Hashtags come from your pasted posts, tags trending on Mastodon, and a short evergreen list; only ones related to your idea are used. LinkedIn and Instagram have no open trending feed, so pasting is the honest route.
+Edit from the command line: `python content_engine.py --edit out/<run> --comment "make the hook punchier" --scope both`.
 
 ## Dashboard (easiest)
 

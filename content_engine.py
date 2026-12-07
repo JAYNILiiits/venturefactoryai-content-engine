@@ -6,6 +6,7 @@ Local only (Ollama), no paid API.
   python content_engine.py --profile accurate "..."  force a model profile (see: python profiles.py)"""
 import argparse
 import os
+import shutil
 import time
 import json
 import sys
@@ -80,6 +81,66 @@ def markdown(pkg):
             L += ["Issues:", lint.fmt(c["issues"]), ""]
     L += ["## Research", "", json.dumps(pkg["research"]["status"], indent=2), ""]
     return "\n".join(L)
+
+
+def next_version_dir(d):
+    import re
+    stem = re.sub(r"-v\d+$", "", d.name)
+    n = 2
+    while (d.parent / f"{stem}-v{n}").exists():
+        n += 1
+    return d.parent / f"{stem}-v{n}"
+
+
+def edit_run(llm, cfg, brand, posts, src, comment, scope):
+    """Apply a written comment to a finished run. Writes a NEW version folder (the old one stays). Returns (folder, unresolved errors)."""
+    pkg = json.loads((src / "package.json").read_text("utf-8"))
+    try:
+        res = json.loads((src / "research.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        res = {"items": []}
+    ev = evidence_for(pkg["idea"], brand, posts, res, pkg["angle"])
+    pool = pkg.get("tag_pool") or []
+    if scope in ("video", "both"):
+        asps = list(pkg["videos"])
+        log("1/2 rewriting the storyboard from your comment")
+        script = compose.snap_seconds(compose.revise_script(llm, pkg["videos"][asps[0]]["script"], comment, brand, asps[0], also=asps[1:], progress=_prog("script")))
+        for r in range(cfg["repair_rounds"] + 1):
+            jobs = compose.render(script, brand, asps[0], "edit")
+            issues = lint.script_issues(script, brand, ev) + [i for j in jobs for i in lint.prompt_issues(j)]
+            errs = [i for i in issues if i[0] == "error"]
+            if not errs or r == cfg["repair_rounds"]:
+                break
+            log(f"  repairing script ({len(errs)} errors, round {r + 1})")
+            script = compose.snap_seconds(repair(llm, brand, compose.SCRIPT_SCHEMA, script, issues, compose._sys(brand)))
+        for asp in asps:
+            tag = f"{slug(pkg['angle']['hook'], 24)}-{asp.replace(':', 'x')}"
+            jb = compose.render(script, brand, asp, tag)
+            pkg["videos"][asp] = {"title": script["title"], "script": script, "jobs": jb,
+                                  "issues": lint.script_issues(script, brand, ev) + [i for j in jb for i in lint.prompt_issues(j)]}
+    if scope in ("posts", "both"):
+        log("2/2 rewriting the posts")
+        for p, cp in list(pkg["copy"].items()):
+            asp = cp["aspect"]
+            script_ = pkg["videos"][asp]["script"]
+            c = compose.write_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, progress=_prog(p + " copy"), tag_pool=pool, note=comment)
+            for r in range(cfg["repair_rounds"] + 1):
+                iss = lint.copy_issues(cp["type"], c, brand, ev)
+                errs = [i for i in iss if i[0] == "error"]
+                if not errs or r == cfg["repair_rounds"]:
+                    break
+                c = repair(llm, brand, compose.COPY_SCHEMAS[cp["type"]], c, iss, compose._sys(brand))
+            pkg["copy"][p] = {"type": cp["type"], "aspect": asp, "copy": c, "issues": iss}
+    dst = next_version_dir(src)
+    write_package(dst, pkg)
+    for f in ("research.json", "angles.json", "state.json"):
+        if (src / f).exists():
+            shutil.copy2(src / f, dst / f)
+    hist = pkg.setdefault("edits", [])
+    hist.append({"from": src.name, "comment": comment, "scope": scope})
+    write_package(dst, pkg)
+    log(f"RUN_DIR={dst}  ({count_errors(pkg)} unresolved errors)")
+    return dst, count_errors(pkg)
 
 
 def evidence_for(idea, brand, posts, res, ang=None):
@@ -210,6 +271,9 @@ def main(argv=None):
     ap.add_argument("--render", action="store_true", help="after writing files, render the video with render.py (model is unloaded first)")
     ap.add_argument("--draft", action="store_true", help="with --render: cheapest clips, to check the look")
     ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
+    ap.add_argument("--edit", help="a finished run folder to change with --comment")
+    ap.add_argument("--comment", help="what to change, in plain words")
+    ap.add_argument("--scope", default="both", choices=["video", "posts", "both"])
     ap.add_argument("--resume", help="a run folder created by --stage angles")
     ap.add_argument("--angle", type=int, default=1, help="with --stage script: which angle number to use")
     ap.add_argument("--bench", action="store_true", help="measure this computer's real speed with the chosen model and exit")
@@ -234,7 +298,7 @@ def main(argv=None):
         rd = Path(a.resume)
         state = json.loads((rd / "state.json").read_text("utf-8"))
         idea = state["idea"]
-    elif not a.setup and not a.bench:
+    elif not a.setup and not a.bench and not a.edit:
         idea = (Path(a.idea_file).read_text("utf-8") if a.idea_file else a.idea or sys.stdin.read()).strip()
         if not idea:
             ap.error("give an idea")
@@ -246,6 +310,9 @@ def main(argv=None):
         log(f"0/5 model  ({hw['name']})")
         llm, prof = prepare_model(cfg, a, hw)
         log(f"    using {prof['name']}: {prof['model']}  [{prof['licence']}]")
+        if a.edit:
+            _, bad = edit_run(llm, cfg, brand, posts, Path(a.edit), a.comment or "", a.scope)
+            return 2 if bad else 0
         if a.setup:
             log("Ready. Run:  python content_engine.py \"your idea\"")
             return 0

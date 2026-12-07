@@ -457,10 +457,62 @@ def duration(path):
     return int(g.group(1)) * 3600 + int(g.group(2)) * 60 + float(g.group(3)) if g else 0.0
 
 
+PREFS_FILE = HERE / "state" / "render_prefs.json"
+DEFAULT_PREFS = {"voice": "auto", "speed": 1.0, "voice_on": True, "music": True}
+
+
+def load_prefs():
+    p = dict(DEFAULT_PREFS)
+    try:
+        p.update(json.loads(PREFS_FILE.read_text("utf-8")))
+    except (OSError, ValueError):
+        pass
+    p["speed"] = max(0.8, min(1.25, float(p.get("speed") or 1.0)))
+    return p
+
+
+def save_prefs(p):
+    PREFS_FILE.parent.mkdir(exist_ok=True)
+    clean = {"voice": str(p.get("voice", "auto"))[:80], "speed": max(0.8, min(1.25, float(p.get("speed", 1.0)))),
+             "voice_on": bool(p.get("voice_on", True)), "music": bool(p.get("music", True))}
+    PREFS_FILE.write_text(json.dumps(clean), "utf-8")
+    return clean
+
+
+PREFIX = {"af": "US female", "am": "US male", "bf": "UK female", "bm": "UK male"}
+
+
+def list_voices():
+    """Voices this computer can use right now: natural (Kokoro) when installed, plus the system voices."""
+    out = []
+    d = HERE / "state" / "voice" / "voices-v1.0.bin"
+    if voice_engine() == "kokoro" and d.exists():
+        try:
+            for n in sorted(np.load(str(d), allow_pickle=True).files):
+                if n[:2] in PREFIX:
+                    out.append({"id": "kokoro:" + n, "label": f"{n[3:].title()} ({PREFIX[n[:2]]}), natural"})
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        if sys.platform == "win32":
+            r = _run(["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices()|Where-Object{$_.Enabled}|ForEach-Object{$_.VoiceInfo.Name+'|'+$_.VoiceInfo.Culture.Name}"])
+            for ln in r.stdout.splitlines():
+                if "|" in ln and ln.split("|")[1].startswith("en"):
+                    out.append({"id": "system:" + ln.split("|")[0].strip(), "label": ln.split("|")[0].strip() + " (this computer)"})
+        elif sys.platform == "darwin" and shutil.which("say"):
+            for ln in _run(["say", "-v", "?"]).stdout.splitlines():
+                if " en_" in ln:
+                    nm = ln.split(" en_")[0].strip()
+                    out.append({"id": "system:" + nm, "label": nm + " (this computer)"})
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 _KOKORO = {}
 
 
-def _kokoro(text, out_wav, voice):
+def _kokoro(text, out_wav, voice, speed=1.0):
     """Natural voice. Needs `pip install kokoro-onnx` and the model files in state/voice (the dashboard's 'Get natural voice' button)."""
     d = HERE / "state" / "voice"
     m, v = d / "kokoro-v1.0.int8.onnx", d / "voices-v1.0.bin"
@@ -470,7 +522,7 @@ def _kokoro(text, out_wav, voice):
         if "k" not in _KOKORO:
             from kokoro_onnx import Kokoro
             _KOKORO["k"] = Kokoro(str(m), str(v))
-        samples, sr = _KOKORO["k"].create(text, voice=voice, speed=1.0, lang="en-us")
+        samples, sr = _KOKORO["k"].create(text, voice=voice, speed=speed, lang="en-gb" if voice[:1] == "b" else "en-us")
         a = (np.clip(np.asarray(samples, dtype="float32"), -1, 1) * 32767).astype("<i2")
         with wave.open(str(out_wav), "wb") as w:
             w.setnchannels(1)
@@ -494,7 +546,7 @@ def voice_engine():
     return "system"
 
 
-def tts(text, out_wav, tmp):
+def tts(text, out_wav, tmp, prefs=None):
     """Voiceover. Order: fake (tests) > Kokoro from render.json > Kokoro natural voice > the computer's own voice."""
     if os.environ.get("VF_FAKE_TTS"):
         n = int(SR * max(1.0, len(text.split()) * 0.36))
@@ -515,17 +567,21 @@ def tts(text, out_wav, tmp):
                 return out_wav
     except Exception:  # noqa: BLE001
         pass
-    if voice_engine() == "kokoro" and _kokoro(text, out_wav, "af_sarah"):
-        return out_wav
+    prefs = prefs or load_prefs()
+    pv, speed = prefs["voice"], prefs["speed"]
+    if pv.startswith("kokoro:") or (pv == "auto" and voice_engine() == "kokoro"):
+        if voice_engine() == "kokoro" and _kokoro(text, out_wav, pv.split(":", 1)[1] if ":" in pv else "af_sarah", speed):
+            return out_wav
+    sysname = pv.split(":", 1)[1] if pv.startswith("system:") else ""
     if sys.platform == "win32":
         ps = ("Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; "
               "$v=$s.GetInstalledVoices()|Where-Object{$_.Enabled -and $_.VoiceInfo.Culture.Name -like 'en-*'}|Select-Object -ExpandProperty VoiceInfo; "
-              "$p=$v|Where-Object{$_.Name -match 'Zira|Aria|Jenny|Natural'}|Select-Object -First 1; if($p){$s.SelectVoice($p.Name)}; "
-              "$s.Rate=0; $s.SetOutputToWaveFile($env:VF_OUT); $s.Speak($env:VF_TEXT); $s.Dispose()")
-        _run(["powershell", "-NoProfile", "-Command", ps], env=dict(os.environ, VF_OUT=str(out_wav), VF_TEXT=text))
+              "if($env:VF_VOICE){$s.SelectVoice($env:VF_VOICE)}else{$p=$v|Where-Object{$_.Name -match 'Zira|Aria|Jenny|Natural'}|Select-Object -First 1; if($p){$s.SelectVoice($p.Name)}}; "
+              "$s.Rate=[int]$env:VF_RATE; $s.SetOutputToWaveFile($env:VF_OUT); $s.Speak($env:VF_TEXT); $s.Dispose()")
+        _run(["powershell", "-NoProfile", "-Command", ps], env=dict(os.environ, VF_OUT=str(out_wav), VF_TEXT=text, VF_VOICE=sysname, VF_RATE=str(max(-10, min(10, round((speed - 1) * 12))))))
     elif sys.platform == "darwin" and shutil.which("say"):
-        voice = "Samantha"
-        vl = _run(["say", "-v", "?"]).stdout
+        voice = sysname or "Samantha"
+        vl = _run(["say", "-v", "?"]).stdout if not sysname else ""
         for pref in ("(Premium)", "(Enhanced)"):
             for ln in vl.splitlines():
                 if "en_US" in ln and pref in ln.split("en_US")[0]:
@@ -535,12 +591,12 @@ def tts(text, out_wav, tmp):
                 continue
             break
         aiff = Path(tmp) / "say.aiff"
-        _run(["say", "-v", voice, "-r", "170", "-o", str(aiff), text])
+        _run(["say", "-v", voice, "-r", str(int(170 * speed)), "-o", str(aiff), text])
         _run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(aiff), str(out_wav)])
     else:
         exe = shutil.which("espeak-ng") or shutil.which("espeak")
         if exe:
-            _run([exe, "-s", "150", "-w", str(out_wav), text])
+            _run([exe, "-s", str(int(150 * speed)), "-w", str(out_wav), text])
     return out_wav if Path(out_wav).exists() and Path(out_wav).stat().st_size > 1000 else None
 
 
@@ -629,7 +685,7 @@ def make_sfx(total, starts, pops):
     return buf
 
 
-def build_audio(shots, tmp, music=True, voice=True):
+def build_audio(shots, tmp, music=True, voice=True, prefs=None):
     """Returns (wav path, had_voice, per-scene voice seconds)."""
     total = sum(s["seconds"] for s in shots)
     n = int(total * SR) + SR
@@ -640,7 +696,7 @@ def build_audio(shots, tmp, music=True, voice=True):
         dur = s["seconds"]
         words = len(s["voiceover"].split())
         est = words / 2.6
-        raw = tts(s["voiceover"].strip(), Path(tmp) / f"v{i}.wav", tmp) if voice and s["voiceover"].strip() else None
+        raw = tts(s["voiceover"].strip(), Path(tmp) / f"v{i}.wav", tmp, prefs) if voice and s["voiceover"].strip() else None
         if raw:
             have = True
             d = duration(raw)
@@ -693,7 +749,10 @@ def build_audio(shots, tmp, music=True, voice=True):
     return wav, have, vlen
 
 
-def render(run_dir, aspect=None, draft=False, music=True, voice=True, fps=24):
+def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=24):
+    prefs = load_prefs()
+    music = prefs["music"] if music is None else music
+    voice = prefs["voice_on"] if voice is None else voice
     d = Path(run_dir)
     pkg = json.loads((d / "package.json").read_text("utf-8"))
     aspect = aspect or next(iter(pkg["videos"]))
@@ -711,7 +770,7 @@ def render(run_dir, aspect=None, draft=False, music=True, voice=True, fps=24):
         total = sum(s["seconds"] for s in shots)
         log(f"Motion video {aspect}, {W}x{H}, {total} s, {len(shots)} scenes")
         log("  voice and music (" + (voice_engine() if voice else "no voice") + ")")
-        wav, have_voice, vlen = build_audio(shots, tmp, music, voice)
+        wav, have_voice, vlen = build_audio(shots, tmp, music, voice, prefs)
         if voice and not have_voice:
             log("  no voice engine found on this computer; the video will have captions and music only")
         silent = Path(tmp) / "silent.mp4"
@@ -743,13 +802,30 @@ def render(run_dir, aspect=None, draft=False, music=True, voice=True, fps=24):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("run_dir")
+    ap.add_argument("run_dir", nargs="?")
+    ap.add_argument("--preview", help="say this sentence with the saved voice settings and write state/preview.wav")
     ap.add_argument("--aspect")
     ap.add_argument("--draft", action="store_true")
     ap.add_argument("--no-music", action="store_true")
     ap.add_argument("--no-voice", action="store_true")
     a = ap.parse_args(argv)
-    render(a.run_dir, a.aspect, a.draft, not a.no_music, not a.no_voice)
+    if a.preview:
+        tmp = tempfile.mkdtemp(prefix="vfprev_")
+        try:
+            tools.ensure_ffmpeg()
+            out = HERE / "state" / "preview.wav"
+            out.parent.mkdir(exist_ok=True)
+            got = tts(a.preview, Path(tmp) / "p.wav", tmp)
+            if not got:
+                raise SystemExit("No voice engine found on this computer.")
+            shutil.copy2(got, out)
+            log("PREVIEW=" + str(out))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return 0
+    if not a.run_dir:
+        ap.error("give a run folder")
+    render(a.run_dir, a.aspect, a.draft, False if a.no_music else None, False if a.no_voice else None)
     return 0
 
 
