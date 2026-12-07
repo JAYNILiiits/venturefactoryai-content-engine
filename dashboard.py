@@ -73,6 +73,77 @@ def state():
                 jobs={k: {x: v[x] for x in ("kind", "status", "text", "pct", "dir")} for k, v in JOBS.items()}, runs=runs())
 
 
+SUGGEST_SCHEMA = {"title": "suggestions", "type": "object", "required": ["suggestions"], "properties": {"suggestions": {
+    "type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "object", "required": ["label", "change", "target"], "properties": {
+        "label": {"type": "string"}, "change": {"type": "string"}, "target": {"type": "string", "enum": ["video", "linkedin", "reel", "short"]}}}}}}
+
+
+def current_model():
+    hw = P.detect_hw()
+    sel = selected()
+    want = P.resolve(sel.get("profile") or cfg()["llm"].get("profile", "auto"), hw)
+    if sel.get("eco"):
+        want = P.eco_profile(want)
+    m = P.BY_ID[want]["model"]
+    try:
+        return m if m in llm().installed() else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def rule_suggestions(pkg):
+    """Checks that need no model: pacing, hook length, missing call to action, post length."""
+    out = []
+    for asp, v in pkg.get("videos", {}).items():
+        sh = v["script"]["shots"]
+        if sh and len(sh[0]["on_screen_text"].split()) > 4:
+            out.append({"label": "Tighter opening title", "change": "Cut the first scene's on-screen title to 3 or 4 strong words.", "target": "video"})
+        if sh and sh[-1]["beat"] != "cta":
+            out.append({"label": "End with a next step", "change": "Add a short last scene that invites one specific next step, calm and not salesy.", "target": "video"})
+        slow = [i + 1 for i, s in enumerate(sh) if len(s["voiceover"].split()) < s["seconds"] * 0.9]
+        if slow:
+            out.append({"label": "Fill the quiet scenes", "change": f"Scenes {', '.join(map(str, slow))} have very little voiceover. Give each one concrete detail.", "target": "video"})
+        break
+    base = [{"label": "Sharper first 2 seconds", "change": "Rewrite the first scene so the first spoken line names a specific, familiar moment and the title is 3 or 4 words.", "target": "video"},
+            {"label": "Warmer, more human voice", "change": "Make the voiceover sound like one person talking to a colleague: shorter sentences, contractions, no slogans.", "target": "video"},
+            {"label": "Stronger LinkedIn opening", "change": "Rewrite the first line of the LinkedIn post as one concrete observation from a real workday.", "target": "linkedin"}]
+    for b in base:
+        if len(out) >= 4:
+            break
+        if b["target"] == "video" or b["target"] in (pkg.get("copy") or {}):
+            out.append(b)
+    li = (pkg.get("copy") or {}).get("linkedin")
+    if li and len(li["copy"].get("post", "").split()) > 170:
+        out.append({"label": "Shorter LinkedIn post", "change": "Cut the LinkedIn post to under 140 words and keep the strongest example.", "target": "linkedin"})
+    return out
+
+
+def suggest(name):
+    d = OUT / Path(name).name
+    pkg = json.loads((d / "package.json").read_text("utf-8"))
+    if pkg.get("suggestions"):
+        return pkg["suggestions"]
+    sug = rule_suggestions(pkg)
+    m = current_model()
+    if m:
+        try:
+            v = next(iter(pkg["videos"].values()))["script"]
+            li = (pkg.get("copy") or {}).get("linkedin", {}).get("copy", {})
+            o = Ollama(m, cfg()["llm"]["url"], 0.5, 4096, timeout=120)
+            brand, _ = B.load()
+            r = o.json(compose._sys(brand), "You are a senior social video editor reviewing a draft before it goes out. Give 3 or 4 specific, "
+                       "high-impact improvements, each one short enough to act on. Focus on: hook strength in the first 2 seconds, clarity of the "
+                       "single idea, concrete detail, a human tone, and a clear ending. label: 2 to 5 words. change: one sentence instruction "
+                       "to the writer. target: which part to change.\n\nVIDEO SCRIPT:\n" + json.dumps(v, ensure_ascii=False)
+                       + "\n\nLINKEDIN POST:\n" + json.dumps(li, ensure_ascii=False), SUGGEST_SCHEMA, max_tokens=500)
+            sug = r["suggestions"] + [s for s in sug if s["label"] not in {x["label"] for x in r["suggestions"]}][:1]
+        except Exception:  # noqa: BLE001
+            pass
+    pkg["suggestions"] = sug[:4]
+    (d / "package.json").write_text(json.dumps(pkg, ensure_ascii=False, indent=2), "utf-8")
+    return pkg["suggestions"]
+
+
 def posts_text(pkg):
     lab = {"linkedin": "LINKEDIN", "reel": "INSTAGRAM", "short": "YOUTUBE SHORTS"}
     out = []
@@ -288,6 +359,8 @@ def do_make(jid, body):
         j.update(dir=name, pct=60, step="Using the built-in demo storyboard")
     else:
         cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", "1"]
+        if body.get("length") in ("short", "standard", "long"):
+            cmd += ["--length", body["length"]]
         for flag in ("eco", "offline"):
             if body.get(flag):
                 cmd.append("--" + flag)
@@ -315,7 +388,7 @@ def do_make(jid, body):
         base = 60 + 40 * k // len(aspects)
         span = 40 // len(aspects)
         j["step"] = f"Making the {asp} video"
-        cmd = [sys.executable, str(HERE / "motion.py"), str(rd), "--aspect", asp] + (["--draft"] if body.get("draft") else [])
+        cmd = [sys.executable, str(HERE / "motion.py"), str(rd), "--aspect", asp, "--quality", body.get("quality") if body.get("quality") in ("draft", "hd", "full") else ("draft" if body.get("draft") else "full")]
 
         def on2(line, base=base, span=span):
             m = re.search(r"drawing (\d+)%", line)
@@ -348,8 +421,8 @@ def save_storyboard(body):
     if asp not in pkg["videos"]:
         return 400, {"error": "unknown aspect"}
     shots_in = (body.get("script") or {}).get("shots")
-    if not isinstance(shots_in, list) or not 3 <= len(shots_in) <= 5:
-        return 400, {"error": "a storyboard needs 3 to 5 scenes"}
+    if not isinstance(shots_in, list) or not 3 <= len(shots_in) <= 9:
+        return 400, {"error": "a storyboard needs 3 to 9 scenes"}
     shots = []
     for s in shots_in:
         try:
@@ -477,6 +550,11 @@ class H(BaseHTTPRequestHandler):
             if not f.exists():
                 return self._send(404, {"error": "not found"})
             return self._send(200, {"name": n, "angles": json.loads(f.read_text("utf-8"))})
+        if path.startswith("/api/suggest/"):
+            try:
+                return self._send(200, {"suggestions": suggest(path.rsplit("/", 1)[1])})
+            except (OSError, ValueError, KeyError) as e:
+                return self._send(404, {"error": str(e)})
         if path.startswith("/api/package/"):
             name = Path(path.rsplit("/", 1)[1]).name
             d = OUT / name

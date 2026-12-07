@@ -39,8 +39,8 @@ def _prog(what):
     return cb
 
 
-def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None):
-    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script")))
+def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, length="standard"):
+    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script"), length=length))
     for r in range(rounds + 1):
         jobs = compose.render(script, brand, aspect, tag)
         issues = lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
@@ -155,7 +155,7 @@ def build_all_video(llm, cfg, brand, ang, plats, ev):
     """One script for every aspect ratio (one model call), then the prompts are rendered per aspect."""
     aspects = list(dict.fromkeys(cfg["platforms"][p]["aspect"] for p in plats)) or ["9:16"]
     tag = lambda asp: f"{slug(ang['hook'], 24)}-{asp.replace(':', 'x')}"  # noqa: E731
-    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:])
+    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:], length=cfg.get("video_length", "standard"))
     vids = {aspects[0]: {"title": script["title"], "script": script, "jobs": jobs, "issues": iss}}
     for asp in aspects[1:]:
         sc = json.loads(json.dumps(script))
@@ -275,6 +275,7 @@ def main(argv=None):
     ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
     ap.add_argument("--edit", help="a finished run folder to change with --comment")
     ap.add_argument("--comment", help="what to change, in plain words")
+    ap.add_argument("--length", choices=["short", "standard", "long"], help="video length: short ~25 s, standard ~40 s, long ~55 s")
     ap.add_argument("--platform", help="with --edit and --scope posts: only this platform (linkedin, reel, short)")
     ap.add_argument("--scope", default="both", choices=["video", "posts", "both"])
     ap.add_argument("--resume", help="a run folder created by --stage angles")
@@ -287,6 +288,8 @@ def main(argv=None):
     ap.add_argument("--out", default=str(HERE / "out"))
     a = ap.parse_args(argv)
     cfg = json.loads(Path(a.config).read_text("utf-8"))
+    if a.length:
+        cfg["video_length"] = a.length
     if a.setup and not a.cli and not a.profile and not a.model:
         import dashboard
         return dashboard.main([])

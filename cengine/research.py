@@ -352,7 +352,7 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
             go("instagram", lambda: src_instagram(os.environ.get("IG_ACCESS_TOKEN"), os.environ.get("IG_USER_ID"),
                                                    q["hashtags"]), need=["IG_ACCESS_TOKEN", "IG_USER_ID"])
         if "reddit" in enabled:
-            go("reddit", lambda: src_reddit(q["subreddits"], q["queries"][0]))
+            go("reddit", lambda: src_reddit(q["subreddits"] or rc.get("reddit_subs", ["Entrepreneur", "smallbusiness", "artificial"]), q["queries"][0]))
     go("manual", lambda: src_manual(inputs_dir))
 
     def work(t):

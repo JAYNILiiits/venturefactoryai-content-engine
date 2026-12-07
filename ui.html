@@ -3,20 +3,20 @@
 <title>VentureFactory.AI Content Engine</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f2933'/%3E%3Crect x='6' y='21' width='20' height='3' rx='1.5' fill='%23f5c400'/%3E%3Crect x='9' y='7' width='14' height='12' rx='2' fill='%23fff'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#1f2933;--mut:#5d6b78;--line:#e3e8ed;--bg:#f4f6f8;--card:#fff;--soft:#f0f3f6;--yel:#f5c400;--ok:#1f8a5b;--bad:#c0392b;--warn:#a96b00;--on:#fff;--r:16px}
+:root{--slate:#58656f;--ink:#1c252c;--mut:#58656f;--line:#e3e8ed;--bg:#f4f6f8;--card:#fff;--soft:#f0f3f6;--yel:#f5c400;--ok:#1f8a5b;--bad:#c0392b;--warn:#a96b00;--on:#fff;--r:16px}
 [data-theme=dark]{--ink:#e9eef2;--mut:#9aa7b2;--line:#27313a;--bg:#0e1317;--card:#161d23;--soft:#1d262d;--on:#0e1317;--ok:#5fc08a;--bad:#ef7b70;--warn:#e0a43a}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Inter,system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
-.top{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;border-bottom:3px solid var(--yel);background:#1c252c;color:#fff;position:sticky;top:0;z-index:5}
 .brand{display:flex;align-items:center;gap:10px}.logo{width:28px;height:28px;border-radius:8px;background:var(--ink);position:relative}.logo:after{content:"";position:absolute;left:6px;right:6px;bottom:7px;height:3px;border-radius:2px;background:var(--yel)}.logo:before{content:"";position:absolute;left:9px;right:9px;top:6px;height:10px;border-radius:2px;background:var(--on)}
-.brand b{font-size:16px}.brand span{color:var(--mut)}
-.right{display:flex;align-items:center;gap:14px}.right a{color:var(--mut);text-decoration:none;font-size:14px}.right a:hover{color:var(--ink)}
-.pill{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;display:flex;gap:7px;align-items:center}.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.w{background:var(--yel)}
-.icon{border:1px solid var(--line);background:transparent;border-radius:10px;padding:5px 10px;cursor:pointer}
+.brand b{font-size:15px;letter-spacing:.06em;text-transform:uppercase}.brand span{color:#aab4bc;font-size:14px}.logo{background:#fff!important}.logo:before{background:#1c252c!important}
+.right{display:flex;align-items:center;gap:14px}.right a{color:#c7d0d6;text-decoration:none;font-size:14px}.right a:hover{color:var(--ink)}
+.pill{border:1px solid #3a4650;background:#26323a;color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;display:flex;gap:7px;align-items:center}.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.w{background:var(--yel)}
+.icon{color:#fff;border:1px solid #3a4650;background:transparent;border-radius:10px;padding:5px 10px;cursor:pointer}
 main{max-width:1180px;margin:0 auto;padding:30px 28px 70px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px}
-.hero{max-width:820px;margin:18px auto 0;text-align:left}.hero h1{margin:0;font-size:30px;letter-spacing:-.02em}.sub{color:var(--mut);margin:6px 0 16px}
+.hero{max-width:820px;margin:18px auto 0;text-align:left}.hero h1{margin:0;font-size:28px;letter-spacing:.02em;text-transform:uppercase;font-weight:800}.kick{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--slate);margin-bottom:6px}.sub{color:var(--mut);margin:6px 0 16px}
 textarea,input[type=text],select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;outline:none}
 textarea:focus,input:focus,select:focus{border-color:var(--ink)}
 #idea{min-height:116px;font-size:17px;resize:vertical}
@@ -34,10 +34,10 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink)}
 .prog{max-width:820px;margin:18px auto 0}.prog h3{margin:0 0 4px}.meter{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:14px 0}.meter i{display:block;height:100%;width:3%;background:var(--yel);border-radius:99px;transition:width .5s}
 .steps{display:flex;gap:8px;flex-wrap:wrap}.steps span{font-size:13px;color:var(--mut);padding:3px 11px;border:1px solid var(--line);border-radius:99px}.steps .on{background:var(--yel);border-color:var(--yel);color:#000;font-weight:600}.steps .dn{color:var(--ok);border-color:var(--ok)}
 #log{background:#10161b;color:#c9d3da;font:12px/1.5 ui-monospace,Consolas,monospace;border-radius:10px;padding:10px;max-height:150px;overflow:auto;white-space:pre-wrap;margin-top:10px}
-.grid{display:grid;grid-template-columns:380px 1fr;gap:22px;align-items:start;margin-top:8px}
+.grid{display:grid;grid-template-columns:440px 1fr;gap:22px;align-items:start;margin-top:8px}
 .player{position:sticky;top:76px;padding:16px}
 .atabs{display:flex;gap:6px;margin-bottom:10px}.atabs button{border:1px solid var(--line);background:transparent;border-radius:9px;padding:4px 12px;cursor:pointer;font-size:13px;color:var(--mut)}.atabs .on{background:var(--ink);color:var(--on);border-color:var(--ink)}
-.player video{width:100%;border-radius:12px;background:#000;display:block;max-height:560px}
+.player video{width:100%;border-radius:12px;background:#000;display:block;max-height:720px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.ver{margin-top:12px;font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center}.ver select{width:auto;padding:5px 10px;font-size:13px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-8px -8px 18px;padding:0 8px}.tabs button{border:0;background:none;padding:11px 16px;cursor:pointer;color:var(--mut);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}.tabs .on{color:var(--ink);border-color:var(--yel)}
 .fld{margin-bottom:16px}.fld .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}.fld .hd span.c{font-weight:500;text-transform:none;letter-spacing:0}.fld .hd .cp{padding:2px 10px;font-size:12px}
@@ -51,6 +51,11 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink)}
 dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);padding:24px;max-width:480px;width:92%}dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 12px}.chkrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.chkrow:last-of-type{border:0}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--on);padding:9px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.s{opacity:1}
+.side{margin-top:16px;padding:16px}.side h5{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate)}
+.trend{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}.trend:last-child{border:0}.trend a{color:inherit;text-decoration:none}.trend a:hover{text-decoration:underline}.src{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);min-width:78px}
+.sugs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.sug{border:1px solid var(--line);border-left:3px solid var(--yel);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.sug b{font-size:14px}.sug span{font-size:13px;color:var(--mut)}.sug button{align-self:flex-start;padding:4px 12px;font-size:13px}
+.sugh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.sugh h5{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate)}
+@media(max-width:900px){.sugs{grid-template-columns:1fr}}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.player{position:static}.two{grid-template-columns:1fr}main{padding:18px 14px 60px}}
 </style></head>
 <body>
@@ -58,16 +63,17 @@ dialog h3{margin:0 0 12px}.chkrow{display:flex;justify-content:space-between;ali
 <div class="right"><button class="pill" id="pill"><span class="dot w" id="pdot"></span><span id="ptxt">Checking</span></button><a href="/advanced">Advanced</a><button class="icon" id="theme" title="Light or dark" aria-label="Switch light or dark">&#9790;</button></div></header>
 <main>
 <section class="card hero" id="create">
- <h1>What do you want to say?</h1><p class="sub">Write your idea in 2 or 3 lines. You get a finished video and the posts, and you can edit all of it.</p>
+ <div class="kick">Content Engine</div><h1>What do you want to say?</h1><p class="sub">Write the idea in 2 or 3 lines. It checks what is trending today, writes the story, makes the video and the posts. You can edit every word.</p>
  <textarea id="idea" aria-label="Your idea" placeholder="Small teams lose hours every week to the same repetitive tasks. Agents can take the predictable part. People keep the judgment."></textarea>
  <div class="bar"><div class="seg" id="seg"><button data-o="both" class="on">Video + posts</button><button data-o="video">Video</button><button data-o="posts">Posts only</button></div>
   <button class="primary" id="go">Create</button></div>
  <div class="links"><button class="linkbtn" id="optbtn">Options</button><button class="linkbtn" id="demo">Try a demo first</button></div>
  <div id="opts" hidden>
-  <div class="f"><label>Trending posts to learn from (optional)</label><textarea id="trends" style="min-height:76px" placeholder="Paste a few top LinkedIn or Instagram posts from your niche. Separate them with a blank line. They stay on this computer."></textarea></div>
+  <div class="two"><div class="f"><label>Video length</label><select id="len"><option value="short">Short, about 25 s</option><option value="standard" selected>Standard, about 40 s</option><option value="long">Long, about 55 s</option></select></div>
+   <div class="f"><label>Quality</label><select id="qual"><option value="full" selected>Full HD 1080p</option><option value="hd">HD 720p (faster)</option><option value="draft">Quick preview</option></select></div></div>
   <div class="two"><div class="f"><label>Voice</label><select id="voice"></select><div class="h" id="vhint"></div></div>
    <div class="f"><label>Speed <span id="spv">1.0x</span></label><input type="range" id="spd" min="0.8" max="1.25" step="0.05" value="1" style="width:100%"><div class="row" style="margin-top:8px"><button class="ghost" id="hear">Hear it</button><audio id="aud" controls style="height:32px;display:none"></audio></div></div></div>
-  <div class="row"><label class="chk"><input type="checkbox" id="von" checked> Voiceover</label><label class="chk"><input type="checkbox" id="mus" checked> Music</label><label class="chk"><input type="checkbox" id="fast"> Fast draft (smaller video)</label><label class="chk"><input type="checkbox" id="off"> Skip live trend sources</label></div>
+  <div class="row"><label class="chk"><input type="checkbox" id="von" checked> Voiceover</label><label class="chk"><input type="checkbox" id="mus" checked> Music</label><label class="chk"><input type="checkbox" id="off"> Skip live trend sources</label></div>
  </div>
  <div id="alert"></div>
 </section>
@@ -78,8 +84,9 @@ dialog h3{margin:0 0 12px}.chkrow{display:flex;justify-content:space-between;ali
   <aside class="card player"><div class="atabs" id="atabs"></div><video id="vid" controls playsinline></video>
    <div class="acts"><a class="ghost" id="dlv" download style="text-decoration:none;color:inherit">Download video</a><button class="ghost" id="zip">Everything (zip)</button><button class="ghost" id="open">Open folder</button></div>
    <div class="acts"><button class="ghost" id="rerender" title="Same script, uses your current voice and music settings">Re-render with current voice</button></div>
-   <div class="ver"><span>Version</span><select id="vers"></select></div></aside>
-  <div class="card"><div class="tabs" id="tabs"></div><div id="pane"></div>
+   <div class="ver"><span>Version</span><select id="vers"></select></div>
+   <div class="side" id="trends" style="padding:0;margin-top:18px"></div></aside>
+  <div class="card"><div id="sugbox"></div><div class="tabs" id="tabs"></div><div id="pane"></div>
    <div class="ask"><h4 id="askh">Ask for a change</h4><div class="note" style="color:var(--mut);font-size:13px" id="askn"></div>
     <textarea id="comment" style="min-height:64px;margin-top:8px"></textarea><div class="chips2" id="chips2"></div>
     <div class="row"><button class="primary" id="apply" style="padding:10px 20px;font-size:15px">Apply change</button><span id="askm" style="color:var(--mut);font-size:13px"></span></div></div></div>
@@ -126,7 +133,7 @@ for(const id of["voice","spd","von","mus"])$("#"+id).onchange=async()=>{$("#spv"
 $("#hear").onclick=async()=>{const b=$("#hear");b.disabled=true;b.textContent="Making a sample...";const r=await api("/api/voice/preview",pb());b.disabled=false;b.textContent="Hear it";if(!r.ok){toast(r.error||"No voice available");return}const a=$("#aud");a.style.display="inline-block";a.src="/api/preview.wav?t="+T+"&x="+Date.now();a.play()};
 /* run a job (create or edit) */
 function alertBox(h,err){$("#alert").innerHTML=h?`<div class="alert${err?" err":""}">${h}</div>`:""}
-async function start(url,body){alertBox("");const r=await api(url,Object.assign({draft:$("#fast").checked,output:out},body));
+async function start(url,body){alertBox("");const r=await api(url,Object.assign({quality:$("#qual").value,length:$("#len").value,output:out},body));
  if(r.error){alertBox(esc(r.error),1);return}
  if(r.need_tools){alertBox("<span><b>One-time setup.</b> Video tools (Pillow and ffmpeg, about 80 MB) are needed.</span><button class='ghost' data-act='tools'>Install video tools</button>");window.scrollTo({top:0,behavior:"smooth"});return}
  if(r.need_model){alertBox(r.no_ollama?"<span>Ollama is not installed. Run <code>winget install Ollama.Ollama</code>, then try again.</span>":`<span><b>One-time download.</b> The ${esc(r.name)} writer model (${esc(r.need_model)}, about ${r.gb} GB) is not on this computer yet.</span><button class='ghost' id='dlm' data-m='${esc(r.need_model)}'>Download ${r.gb} GB</button>`);window.scrollTo({top:0,behavior:"smooth"});return}
@@ -138,7 +145,7 @@ async function tick(){const j=await api("/api/job/"+job),i=STEPS.indexOf(j.step)
  if(j.status==="running")return;clearInterval(poll);$("#go").disabled=$("#apply").disabled=$("#rerender").disabled=false;
  if(j.status!=="done"){$("#prog").hidden=true;alertBox(esc(j.text||"Stopped"),1);return}
  $("#prog").hidden=true;toast("Done in "+sec+" s");await loadRun(j.dir)}
-$("#go").onclick=()=>{try{$("#idea").value.trim()||(()=>{throw 0})()}catch(e){alertBox("Write your idea first. Two or three lines is plenty.",1);return}start("/api/make",{idea:$("#idea").value,trends:$("#trends").value,offline:$("#off").checked})};
+$("#go").onclick=()=>{try{$("#idea").value.trim()||(()=>{throw 0})()}catch(e){alertBox("Write your idea first. Two or three lines is plenty.",1);return}start("/api/make",{idea:$("#idea").value,offline:$("#off").checked})};
 $("#demo").onclick=()=>start("/api/make",{demo:true});
 /* result */
 const stem=n=>n.replace(/-v\d+$/,"");
@@ -146,7 +153,7 @@ async function loadRun(dir){const r=await api("/api/package/"+encodeURIComponent
  cur.dir=dir;cur.pkg=r.package;cur.files=r.files||[];cur.dirty=false;cur.asp=cur.asp&&r.package.videos[cur.asp]?cur.asp:Object.keys(r.package.videos).sort(a=>a==="9:16"?-1:1)[0];
  const st=await api("/api/state");const vs=(st.runs||[]).filter(n=>stem(n)===stem(dir));$("#vers").innerHTML=vs.map(n=>`<option ${n===dir?"selected":""} value="${esc(n)}">${n===dir?"":""}${esc(/-v(\d+)$/.exec(n)?"Version "+/-v(\d+)$/.exec(n)[1]:"Version 1")}</option>`).join("");
  $("#result").hidden=false;if(!r.package.copy||!Object.keys(r.package.copy).length)cur.tab="video";else if(!["video",...Object.keys(r.package.copy)].includes(cur.tab))cur.tab="video";
- drawPlayer();drawTabs();drawPane();setTimeout(()=>$("#result").scrollIntoView({behavior:"smooth"}),100)}
+ drawPlayer();drawTabs();drawPane();drawTrends();drawSug();setTimeout(()=>$("#result").scrollIntoView({behavior:"smooth"}),100)}
 $("#vers").onchange=e=>loadRun(e.target.value);
 function drawPlayer(){const asps=Object.keys(cur.pkg.videos).sort(a=>a==="9:16"?-1:1),has=cur.files.length>0;$("#atabs").innerHTML=asps.map(a=>`<button data-a="${a}" class="${a===cur.asp?"on":""}">${a}</button>`).join("");
  const f="video-"+cur.asp.replace(":","x")+".mp4",base="/media/"+encodeURIComponent(cur.dir)+"/",v=$("#vid");
@@ -174,18 +181,18 @@ function drawPane(){const p=$("#pane");
    cur.dirty=false;$("#vis").innerHTML=issues(last.issues);$("#svm").textContent="Saved. Re-rendering...";start("/api/edit",{run:cur.dir,rerender:true})};
   setAsk("video");return}
  const c=cur.pkg.copy[cur.tab],x=c.copy,k=c.type,pool={};(cur.pkg.tag_pool||[]).forEach(t=>pool[t.tag.toLowerCase()]=t);
- const body=k==="short"?x.description:(x.post||x.caption||""),tg=(k==="short"?x.tags:x.hashtags)||[],tl=k==="linkedin"?70:k==="instagram"?40:100;
- p.innerHTML=`<div class="fld"><div class="hd"><span>${k==="short"?"Video title":k==="instagram"?"Cover text":"Headline"}</span><span class="c cnt" id="tc"></span></div><input type="text" id="f_t" value="${esc(x.title||"")}"></div>
-  <div class="fld"><div class="hd"><span>${k==="short"?"Description":"Caption"}</span><span style="display:flex;gap:8px;align-items:center"><span class="c cnt" id="bc"></span><button class="ghost cp" id="cpb">Copy</button></span></div><textarea id="f_b" style="min-height:${k==="linkedin"?260:130}px">${esc(body)}</textarea></div>
-  <div class="fld"><div class="hd"><span>${k==="short"?"Tags":"Hashtags"}</span><button class="ghost cp" id="cpt">Copy</button></div><input type="text" id="f_g" value="${esc(tg.join(k==="short"?", ":" "))}"><div class="chips" id="chp"></div><div style="font-size:12px;color:var(--mut);margin-top:6px">Highlighted tags came from your pasted posts or from what is trending now.</div></div>
+ const body=k==="youtube"?x.description:(x.post||x.caption||""),tg=(k==="youtube"?x.tags:x.hashtags)||[],tl=k==="linkedin"?70:k==="instagram"?40:70;
+ p.innerHTML=`<div class="fld"><div class="hd"><span>${k==="youtube"?"Video title":k==="instagram"?"Cover text":"Headline"}</span><span class="c cnt" id="tc"></span></div><input type="text" id="f_t" value="${esc(x.title||"")}"></div>
+  <div class="fld"><div class="hd"><span>${k==="youtube"?"Description":"Caption"}</span><span style="display:flex;gap:8px;align-items:center"><span class="c cnt" id="bc"></span><button class="ghost cp" id="cpb">Copy</button></span></div><textarea id="f_b" style="min-height:${k==="linkedin"?260:130}px">${esc(body)}</textarea></div>
+  <div class="fld"><div class="hd"><span>${k==="youtube"?"Tags":"Hashtags"}</span><button class="ghost cp" id="cpt">Copy</button></div><input type="text" id="f_g" value="${esc(tg.join(k==="youtube"?", ":" "))}"><div class="chips" id="chp"></div><div style="font-size:12px;color:var(--mut);margin-top:6px">Highlighted tags are trending right now or used by top posts in this topic.</div></div>
   <div id="pis">${issues(c.issues)}</div>
   <div class="sav"><button class="primary" id="savePost" style="padding:10px 20px;font-size:15px" disabled>Save my edits</button><button class="ghost" id="cpall">Copy everything</button><span class="m" id="spm"></span></div>`;
- const tags=()=>$("#f_g").value.split(/[\s,]+/).filter(Boolean),chips=()=>{$("#chp").innerHTML=tags().map(t=>{const w=pool[("#"+t.replace(/^#/,"")).toLowerCase()];return`<span class="chip ${w&&w.why!=="evergreen topic"?"hot":""}" title="${w?esc(w.why):"chosen for this topic"}">${esc(t)}</span>`}).join("")},cnt=()=>{const t=$("#f_t").value.length,w=$("#f_b").value.trim().split(/\s+/).filter(Boolean).length;$("#tc").textContent=t+" of "+tl;$("#tc").classList.toggle("bad",t>tl);$("#bc").textContent=w+" words"};cnt();chips();
+ const tags=()=>$("#f_g").value.split(k==="youtube"?/\s*,\s*/:/[\s,]+/).map(t=>t.trim()).filter(Boolean),chips=()=>{$("#chp").innerHTML=tags().map(t=>{const w=pool[("#"+t.replace(/^#/,"")).toLowerCase()];return`<span class="chip ${w&&w.why!=="evergreen topic"?"hot":""}" title="${w?esc(w.why):"chosen for this topic"}">${esc(t)}</span>`}).join("")},cnt=()=>{const t=$("#f_t").value.length,w=$("#f_b").value.trim().split(/\s+/).filter(Boolean).length;$("#tc").textContent=t+" of "+tl;$("#tc").classList.toggle("bad",t>tl);$("#bc").textContent=w+" words"};cnt();chips();
  p.oninput=()=>{cur.dirty=true;$("#savePost").disabled=false;cnt();chips()};
- const all=()=>($("#f_t").value?$("#f_t").value+"\n\n":"")+$("#f_b").value+"\n\n"+tags().join(k==="short"?", ":" ");
- $("#cpb").onclick=()=>cp($("#f_b").value);$("#cpt").onclick=()=>cp(tags().join(k==="short"?", ":" "));$("#cpall").onclick=()=>cp(all());
+ const all=()=>($("#f_t").value?$("#f_t").value+"\n\n":"")+$("#f_b").value+"\n\n"+tags().join(k==="youtube"?", ":" ");
+ $("#cpb").onclick=()=>cp($("#f_b").value);$("#cpt").onclick=()=>cp(tags().join(k==="youtube"?", ":" "));$("#cpall").onclick=()=>cp(all());
  $("#savePost").onclick=async()=>{$("#savePost").disabled=true;const r=await api("/api/copy/save",{run:cur.dir,platform:cur.tab,fields:{title:$("#f_t").value,body:$("#f_b").value,tags:tags()}});if(r.error){$("#spm").textContent=r.error;return}
-  c.issues=r.issues;$("#pis").innerHTML=issues(r.issues);cur.dirty=false;$("#spm").textContent="Saved";x.title=$("#f_t").value;if(k==="short"){x.description=$("#f_b").value;x.tags=tags()}else{x[k==="linkedin"?"post":"caption"]=$("#f_b").value;x.hashtags=tags().map(t=>"#"+t.replace(/^#/,""))}};
+  c.issues=r.issues;$("#pis").innerHTML=issues(r.issues);cur.dirty=false;$("#spm").textContent="Saved";x.title=$("#f_t").value;if(k==="youtube"){x.description=$("#f_b").value;x.tags=tags()}else{x[k==="linkedin"?"post":"caption"]=$("#f_b").value;x.hashtags=tags().map(t=>"#"+t.replace(/^#/,""))}};
  setAsk("post")}
 function setAsk(kind){const lbl=kind==="video"?"the video":"this "+(LAB[cur.tab]||"")+" post";$("#askh").textContent="Ask AI to change "+lbl;$("#askn").textContent="Write it like a note to an editor. It makes a new version and keeps this one.";$("#comment").placeholder=kind==="video"?"Example: make the hook punchier and end with an invitation to start a conversation.":"Example: shorter, and start with the problem instead of the solution.";
  $("#chips2").innerHTML=CHIPS[kind].map(c=>`<span data-c="${esc(c)}">${esc(c)}</span>`).join("");$("#askm").textContent=""}
@@ -193,4 +200,12 @@ $("#chips2").onclick=e=>{const c=e.target.dataset.c;if(c){const t=$("#comment");
 $("#apply").onclick=()=>{const c=$("#comment").value.trim();if(c.length<3){$("#askm").textContent="Write what to change first.";return}if(cur.dirty&&!confirm("You have edits that are not saved. They will not be in the new version. Continue?"))return;
  const v=cur.tab==="video";start("/api/edit",{run:cur.dir,comment:c,scope:v?"video":"posts",platform:v?null:cur.tab});$("#comment").value=""};
 setup();prefs();
+
+const SRC={hackernews:"Hacker News",reddit:"Reddit",mastodon:"Mastodon",wikipedia:"Wikipedia",google_trends:"Google Trends",youtube:"YouTube",instagram:"Instagram"};
+function drawTrends(){const it=((cur.pkg.research||{}).items||[]).filter(x=>!String(x.source).startsWith("manual")).slice(0,6);
+ $("#trends").innerHTML=it.length?'<h5>Trending now, used for this</h5>'+it.map(x=>`<div class="trend"><span class="src">${esc(SRC[x.source]||x.source)}</span>${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</div>`).join(""):'<h5>Trending now</h5><div style="font-size:13px;color:var(--mut)">No live sources were reachable for this run, so it used the brand guide only.</div>'}
+async function drawSug(){const box=$("#sugbox");box.innerHTML='<div class="sugh"><h5>Polish suggestions</h5><span style="font-size:12px;color:var(--mut)">Reviewing the draft...</span></div>';
+ const r=await api("/api/suggest/"+encodeURIComponent(cur.dir));const s=(r.suggestions||[]);if(!s.length){box.innerHTML="";return}
+ box.innerHTML='<div class="sugh"><h5>Polish suggestions</h5><span style="font-size:12px;color:var(--mut)">One click applies it as a new version</span></div><div class="sugs">'+s.map((x,i)=>`<div class="sug"><b>${esc(x.label)}</b><span>${esc(x.change)}</span><button class="ghost" data-sug="${i}">Apply</button></div>`).join("")+"</div>";
+ box.onclick=e=>{const i=e.target.dataset.sug;if(i===undefined)return;const x=s[+i],v=x.target==="video";start("/api/edit",{run:cur.dir,comment:x.change,scope:v?"video":"posts",platform:v?null:x.target})}}
 </script></body></html>

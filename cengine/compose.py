@@ -6,6 +6,12 @@ from . import tags
 from .textutil import slug, words
 
 CLIP_SECONDS = (4, 6, 8)
+LENGTHS = {"short": (20, 30, "3 to 5"), "standard": (35, 45, "5 to 7"), "long": (50, 60, "7 to 9")}
+CRAFT = ("Craft: open on a specific, recognisable moment from the viewer's own week, not a general claim. Build one idea only, with a clear "
+         "before and after. Use one concrete example (a named task, a real place in the workday) and one honest insight the viewer may not have "
+         "considered. Every line must earn its place; cut filler. The voiceover sounds like a calm person talking to one colleague: short sentences, "
+         "contractions, no slogans, no 'imagine a world', no 'unlock', no 'game changer'. on_screen_text is a sharp 2 to 5 word headline that adds "
+         "to the voiceover rather than repeating it. Middle scenes may reuse the beat setup or turn.")
 SHOT_SCHEMA = {"type": "object", "required": ["beat", "subject_action", "setting", "camera", "lighting", "voiceover",
                                               "sfx", "on_screen_text", "seconds"], "properties": {
     "beat": {"type": "string", "enum": ["hook", "setup", "turn", "payoff", "cta"]},
@@ -13,7 +19,7 @@ SHOT_SCHEMA = {"type": "object", "required": ["beat", "subject_action", "setting
     "lighting": {"type": "string"}, "voiceover": {"type": "string"}, "sfx": {"type": "string"},
     "on_screen_text": {"type": "string"}, "seconds": {"type": "integer", "enum": list(CLIP_SECONDS)}}}
 SCRIPT_SCHEMA = {"title": "script", "type": "object", "required": ["title", "shots"], "properties": {
-    "title": {"type": "string"}, "shots": {"type": "array", "minItems": 3, "maxItems": 5, "items": SHOT_SCHEMA}}}
+    "title": {"type": "string"}, "shots": {"type": "array", "minItems": 3, "maxItems": 9, "items": SHOT_SCHEMA}}}
 COPY_SCHEMAS = {
     "linkedin": {"title": "copy_linkedin", "type": "object", "required": ["title", "post", "hashtags"], "properties": {
         "title": {"type": "string"}, "post": {"type": "string"}, "hashtags": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string"}}}},
@@ -27,17 +33,18 @@ def _sys(brand):
     return (f"You write for {brand['name']}: {brand['about']}\nVoice rules:\n{B.voice_block(brand)}\nReply with JSON only.")
 
 
-def write_script(llm, angle, brand, aspect, also=None, progress=None):
+def write_script(llm, angle, brand, aspect, also=None, progress=None, length="standard"):
     v = brand["visual"]
-    user = (f"Make a 20 to 30 second {aspect} explainer video script"
+    lo, hi, n = LENGTHS.get(length, LENGTHS["standard"])
+    user = (f"Make a {lo} to {hi} second {aspect} explainer video script"
             + (f" that also works cropped to {', '.join(also)}: keep the main subject centred" if also else "") + f".\nHook: {angle['hook']}\nPoint: {angle['point']}\n"
             f"Takeaway: {angle['takeaway']}\nEvidence to rely on: {angle['evidence']}\n\n"
             f"Visual world (every shot must live inside it): {v['style']}\nRecurring motif: {v['anchors']}\n\n"
-            "Rules: 3 to 5 shots, each one continuous clip of 4, 6 or 8 seconds with ONE action and ONE camera move. "
-            "Beats in order: hook, setup, turn, payoff (cta optional). Describe concrete visible things (objects, materials, "
+            f"Rules: {n} shots, each one continuous clip of 4, 6 or 8 seconds with ONE action and ONE camera move. "
+            "Beats in order: hook, then setup and turn (these may repeat), then payoff, then cta (optional). " + CRAFT + "  Describe concrete visible things (objects, materials, "
             "motion), not ideas. No people on camera. voiceover is a narrator: at most 2 spoken words per second of the clip. "
             "on_screen_text is at most 6 words and is added in editing. Do not invent statistics.")
-    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=1100, progress=progress)
+    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=2000, progress=progress)
 
 
 def revise_script(llm, script, comment, brand, aspect, also=None, progress=None):
@@ -47,10 +54,10 @@ def revise_script(llm, script, comment, brand, aspect, also=None, progress=None)
             f"The editor watched the video and wrote this change request:\n\"{comment}\"\n\n"
             "Apply the request. Keep every part the request does not mention as it is. Keep the same fields. "
             f"Visual world: {v['style']}\nRecurring motif: {v['anchors']}\n"
-            "Rules: 3 to 5 shots, each 4, 6 or 8 seconds, ONE action and ONE camera move per shot, beats in order hook, setup, turn, payoff (cta optional). "
+            "Rules: 3 to 9 shots, each 4, 6 or 8 seconds, ONE action and ONE camera move per shot, beats in order hook, setup/turn (may repeat), payoff, cta (optional). " + CRAFT + " "
             "No people on camera. voiceover at most 2 spoken words per second of the clip. on_screen_text at most 6 words. Do not invent statistics."
             + (f" Must also work cropped to {', '.join(also)}." if also else ""))
-    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=1100, progress=progress)
+    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=2000, progress=progress)
 
 
 def snap_seconds(script):
@@ -96,7 +103,8 @@ def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_po
     user = (f"{rules}\n\nHook: {angle['hook']}\nPoint: {angle['point']}\nTakeaway: {angle['takeaway']}\n"
             f"Video voiceover: {' '.join(s['voiceover'] for s in script['shots'])}\n"
             f"Examples of our tone (do not copy): {' | '.join(B.sample_hooks(posts))}\n"
-            "Do not invent statistics, offers or quotes."
+            "Do not invent statistics, offers or quotes. Write like a person, not a brand: first line is a specific observation, "
+            "no 'In today's fast-paced world', no 'Here's the thing', no rhetorical lists of three, no emojis."
             + (f"\nThe editor asked for this change, apply it: {note}" if note else ""))
     out = llm.json(_sys(brand), user, COPY_SCHEMAS[platform], max_tokens=650, progress=progress)
     if platform in ("linkedin", "instagram"):

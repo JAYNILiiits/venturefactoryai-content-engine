@@ -90,6 +90,7 @@ class Painter:
         self.Image, self.Draw, self.Filter = Image, ImageDraw, ImageFilter
         self.shots, self.vo_len, self.n = shots, vo_len, len(shots)
         self.starts = [sum(s["seconds"] for s in shots[:i]) for i in range(len(shots))]
+        self.var = [sum(1 for x in shots[:i] if x["beat"] == s["beat"]) for i, s in enumerate(shots)]
         self.total = sum(s["seconds"] for s in shots)
         u = self.u
         self.cw, self.ch = int(u * (0.30 if self.vert else 0.27)), int(u * (0.40 if self.vert else 0.36))
@@ -230,6 +231,30 @@ class Painter:
         ov = self.Image.new("RGBA", (W, H), (0, 0, 0, 0))
         cards = self.card
         cw, ch = self.cw, self.ch
+        if beat == "stack":  # cards drop onto a pile and get ticked one by one
+            n = 4
+            for k in range(n):
+                e = eob((t - 0.15 - k * 0.32) / 0.5)
+                if e <= 0:
+                    continue
+                y = lerp(-H * 0.2, hy + ch * 0.32 - k * ch * 0.2, e)
+                done = t > 0.9 + k * 0.32 + 0.5
+                self.put(base, cards["check" if done else "plain"], W / 2 + (k % 2 * 2 - 1) * cw * 0.08, y, scale=0.82, rot=(k % 2 * 2 - 1) * 5 * (1 - e) + (k - 1.5) * 2)
+            self.glowline(ov, W * 0.15, W * 0.85, hy + ch * 0.78, ease((t - 0.4) / max(0.5, dur - 1.4)), 0.8)
+            base.paste(ov, (0, 0), ov)
+            return
+        if beat == "compare":  # before (grey, crowded) vs after (one clear gold card)
+            e = ease((t - 0.2) / 0.6)
+            d = self.Draw.Draw(ov)
+            d.rounded_rectangle([W * 0.5 - 2, hy - ch * 0.8, W * 0.5 + 2, hy + ch * 0.8], 2, fill=(160, 172, 184, int(180 * e)))
+            base.paste(ov, (0, 0), ov)
+            for k in range(5):
+                self.put(base, cards["plain"], W * 0.25 + math.sin(k * 2.1) * cw * 0.3, hy + math.cos(k * 1.7) * ch * 0.25, scale=0.5, rot=k * 13 - 25 + math.sin(T * 2 + k) * 3, alpha=0.75)
+            e2 = eob((t - 0.6) / 0.6)
+            if e2 > 0:
+                self.put(base, self.halo, W * 0.75, hy, scale=0.6 * e2, alpha=clamp(e2))
+                self.put(base, cards["gold"], W * 0.75, hy + math.sin(T * 2.2) * u * 0.006, scale=lerp(0.4, 0.82, e2))
+            return
         if beat == "hook":
             for k in range(3):
                 rp = ((t * 0.9 - k * 0.3) % 1.0)
@@ -426,7 +451,10 @@ class Painter:
         dur = sh["seconds"]
         W, H, u = self.W, self.H, self.u
         im = self.background(gT)
-        self.hero(im, sh["beat"], t, dur, gT)
+        b = sh["beat"]
+        if self.var[si] % 2 == 1 and b in ("setup", "turn", "hook", "payoff"):
+            b = {"setup": "stack", "turn": "compare", "hook": "stack", "payoff": "compare"}[b]
+        self.hero(im, b, t, dur, gT)
         self.title(im, sh["on_screen_text"].strip(), t, dur)
         im = self.zoom(im, 1.0 + 0.045 * (t / dur) + 0.07 * (1 - ease(t / 0.45)))
         im.paste(self.vig, (0, 0), self.vig)
@@ -755,7 +783,7 @@ def build_audio(shots, tmp, music=True, voice=True, prefs=None):
     return wav, have, vlen
 
 
-def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=24):
+def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=None, quality=None):
     prefs = load_prefs()
     music = prefs["music"] if music is None else music
     voice = prefs["voice_on"] if voice is None else voice
@@ -763,9 +791,10 @@ def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=24):
     pkg = json.loads((d / "package.json").read_text("utf-8"))
     aspect = aspect or next(iter(pkg["videos"]))
     shots = pkg["videos"][aspect]["script"]["shots"]
-    W, H = {"9:16": (720, 1280), "16:9": (1280, 720)}[aspect]
-    if draft:
-        W, H = int(W * 0.6) // 2 * 2, int(H * 0.6) // 2 * 2
+    quality = quality or ("draft" if draft else "full")
+    W, H = {"9:16": (1080, 1920), "16:9": (1920, 1080)}[aspect]
+    W, H = {"full": (W, H), "hd": (W * 2 // 3, H * 2 // 3), "draft": (W * 2 // 5 // 2 * 2, H * 2 // 5 // 2 * 2)}[quality]
+    fps = fps or (30 if quality == "full" else 24)
     if not tools.ensure_ffmpeg():
         raise SystemExit("ffmpeg not found. Press 'Install video tools' in the dashboard, or run: python -m pip install pillow imageio-ffmpeg numpy")
     if not tools.have_pillow():
@@ -781,7 +810,7 @@ def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=24):
             log("  no voice engine found on this computer; the video will have captions and music only")
         silent = Path(tmp) / "silent.mp4"
         pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
-                               "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", str(silent)], stdin=subprocess.PIPE)
+                               "-c:v", "libx264", "-preset", "veryfast", "-crf", "18" if quality == "full" else "20", "-pix_fmt", "yuv420p", str(silent)], stdin=subprocess.PIPE)
         P = Painter(W, H, shots, vlen)
         done, gT = 0, 0.0
         for si, sh in enumerate(shots):
@@ -812,6 +841,7 @@ def main(argv=None):
     ap.add_argument("--preview", help="say this sentence with the saved voice settings and write state/preview.wav")
     ap.add_argument("--aspect")
     ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--quality", choices=["draft", "hd", "full"], help="draft 432p, hd 720p, full 1080p (default)")
     ap.add_argument("--no-music", action="store_true")
     ap.add_argument("--no-voice", action="store_true")
     a = ap.parse_args(argv)
@@ -831,7 +861,7 @@ def main(argv=None):
         return 0
     if not a.run_dir:
         ap.error("give a run folder")
-    render(a.run_dir, a.aspect, a.draft, False if a.no_music else None, False if a.no_voice else None)
+    render(a.run_dir, a.aspect, a.draft, False if a.no_music else None, False if a.no_voice else None, quality=a.quality)
     return 0
 
 
