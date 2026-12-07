@@ -1,0 +1,119 @@
+{
+  "note": "Tools are chosen by operating system. The 'cmd' lists are PLACEHOLDERS: confirm each with python render.py --probe, then run the tool's script with --help. A tool with cmd null is skipped with a clear message. Placeholders: {prompt} {negative} {w} {h} {frames} {fps} {seconds} {out} {image} {text} {voice}.",
+  "default_preset": "auto",
+  "presets": {
+    "mac16": {
+      "long_side": 576,
+      "short_side": 320,
+      "fps": 24,
+      "max_clip_seconds": 4
+    },
+    "mac32": {
+      "long_side": 768,
+      "short_side": 448,
+      "fps": 24,
+      "max_clip_seconds": 6
+    },
+    "mac64": {
+      "long_side": 1024,
+      "short_side": 576,
+      "fps": 24,
+      "max_clip_seconds": 8
+    },
+    "gpu8": {
+      "long_side": 512,
+      "short_side": 288,
+      "fps": 24,
+      "max_clip_seconds": 4
+    },
+    "gpu12": {
+      "long_side": 704,
+      "short_side": 384,
+      "fps": 24,
+      "max_clip_seconds": 6
+    },
+    "gpu24": {
+      "long_side": 1024,
+      "short_side": 576,
+      "fps": 24,
+      "max_clip_seconds": 8
+    }
+  },
+  "draft": {
+    "long_side": 448,
+    "short_side": 256,
+    "max_clip_seconds": 2
+  },
+  "tools": {
+    "darwin": {
+      "ltx": {
+        "python": "~/.venvs/ltx2/bin/python",
+        "workdir": "~/Desktop/Films/tools_ltx2",
+        "cmd": [
+          "~/.venvs/ltx2/bin/python",
+          "REPLACE_WITH_LTX_SCRIPT.py",
+          "--prompt",
+          "{prompt}",
+          "--negative-prompt",
+          "{negative}",
+          "--width",
+          "{w}",
+          "--height",
+          "{h}",
+          "--frames",
+          "{frames}",
+          "--output",
+          "{out}"
+        ],
+        "cmd_i2v": null
+      },
+      "zimage": {
+        "python": "~/.venvs/mflux/bin/python",
+        "cmd": null
+      },
+      "kokoro": {
+        "python": "~/.venvs/kokoro/bin/python",
+        "workdir": "~/Desktop/Films/tools_ltx2",
+        "voice": "af_sarah",
+        "cmd": [
+          "~/.venvs/kokoro/bin/python",
+          "REPLACE_WITH_KOKORO_SCRIPT.py",
+          "--text",
+          "{text}",
+          "--voice",
+          "{voice}",
+          "--out",
+          "{out}"
+        ]
+      }
+    },
+    "win32": {
+      "ltx": {
+        "python": null,
+        "cmd": null,
+        "cmd_i2v": null
+      },
+      "zimage": {
+        "cmd": null
+      },
+      "kokoro": {
+        "python": "~/.venvs/kokoro/Scripts/python.exe",
+        "voice": "af_sarah",
+        "cmd": null
+      }
+    },
+    "linux": {
+      "ltx": {
+        "python": null,
+        "cmd": null,
+        "cmd_i2v": null
+      },
+      "zimage": {
+        "cmd": null
+      },
+      "kokoro": {
+        "cmd": null
+      }
+    }
+  }
+}

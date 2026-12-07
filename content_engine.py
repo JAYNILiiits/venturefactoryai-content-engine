@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""VentureFactory.AI Content Engine: raw idea -> trend research -> scored angles -> script -> video-model prompts + platform copy.
+Local only (Ollama), no paid API.
+  python content_engine.py "raw idea"                run (picks the model that fits this computer)
+  python content_engine.py --setup                   show this computer, choose a model, download it
+  python content_engine.py --profile accurate "..."  force a model profile (see: python profiles.py)"""
+import argparse
+import os
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import profiles as P
+from cengine import brand as B, compose, ideate, lint, research, score
+from cengine.llm import LLMError, Ollama
+from cengine.textutil import slug
+
+HERE = Path(__file__).resolve().parent
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def repair(llm, brand, schema, obj, issues, system):
+    user = ("Fix ONLY these problems in the JSON below. Keep everything else the same and keep the same fields.\n"
+            f"{lint.fmt(issues)}\n\nJSON:\n{json.dumps(obj, ensure_ascii=False)}")
+    return llm.json(system, user, schema)
+
+
+def build_video(llm, angle, brand, aspect, tag, evidence, rounds):
+    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect))
+    for r in range(rounds + 1):
+        jobs = compose.render(script, brand, aspect, tag)
+        issues = lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
+        errs = [i for i in issues if i[0] == "error"]
+        if not errs or r == rounds:
+            break
+        log(f"  repairing {aspect} script ({len(errs)} errors, round {r + 1})")
+        script = compose.snap_seconds(repair(llm, brand, compose.SCRIPT_SCHEMA, script, issues, compose._sys(brand)))
+    return script, jobs, issues
+
+
+def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds):
+    c = compose.write_copy(llm, platform, angle, script, brand, posts)
+    for r in range(rounds + 1):
+        issues = lint.copy_issues(platform, c, brand, evidence)
+        errs = [i for i in issues if i[0] == "error"]
+        if not errs or r == rounds:
+            break
+        log(f"  repairing {platform} copy ({len(errs)} errors, round {r + 1})")
+        c = repair(llm, brand, compose.COPY_SCHEMAS[platform], c, issues, compose._sys(brand))
+    return c, issues
+
+
+def markdown(pkg):
+    a = pkg["angle"]
+    L = [f"# {a['hook']}", "", f"Idea: {pkg['idea']}", f"Point: {a['point']}", f"Takeaway: {a['takeaway']}",
+         f"Scores: {a['scores']}", ""]
+    for aspect, v in pkg["videos"].items():
+        L += [f"## Video {aspect}: {v['title']}", ""]
+        for j in v["jobs"]:
+            L += [f"**{j['shot_id']}** ({j['beat']}, {j['duration_seconds']}s)", "", j["prompt"], "",
+                  f"Edit-in text: {j['post']['on_screen_text']}", ""]
+        if v["issues"]:
+            L += ["Issues:", lint.fmt(v["issues"]), ""]
+    for p, c in pkg["copy"].items():
+        L += [f"## {p}", "", json.dumps(c["copy"], indent=2, ensure_ascii=False), ""]
+        if c["issues"]:
+            L += ["Issues:", lint.fmt(c["issues"]), ""]
+    L += ["## Research", "", json.dumps(pkg["research"]["status"], indent=2), ""]
+    return "\n".join(L)
+
+
+def lower_priority():
+    """Run this process at low priority so other apps stay responsive (Ollama keeps its own)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+        else:
+            os.nice(10)
+    except Exception:
+        pass
+
+
+def prepare_model(cfg, args, hw):
+    """Pick a profile, make sure its model is downloaded and loads. Falls back to lighter profiles when memory runs out.
+    Returns (Ollama, profile dict)."""
+    base = cfg["llm"]
+    eco = getattr(args, "eco", False)
+    ctx = min(base["num_ctx"], 3072) if eco else base["num_ctx"]
+    threads = max(1, (os.cpu_count() or 2) // 2) if eco else None
+    mk = lambda model, think: Ollama(model, base["url"], base["temperature"], ctx, think=think, num_thread=threads)  # noqa: E731
+    if args.model:  # explicit model: no ladder, licence not checked
+        llm = mk(args.model, None)
+        llm.ensure_server()
+        _ensure_pulled(llm, args.model, args.yes)
+        llm.warm()
+        return llm, {"id": "custom", "name": "Custom", "model": args.model, "licence": "not checked"}
+    want = P.resolve(args.profile or base.get("profile", "auto"), hw)
+    if eco and not args.profile:
+        want = P.eco_profile(want)
+        log(f"    eco mode: lighter profile ({want}), smaller context, half the CPU threads")
+    chain = P.fallback_chain(want, hw)
+    err = None
+    for pid in chain:
+        p = P.BY_ID[pid]
+        llm = mk(p["model"], p["think"])
+        try:
+            llm.ensure_server()
+            _ensure_pulled(llm, p["model"], args.yes)
+            log(f"    loading {p['model']} ({p['name']}) ...")
+            llm.warm()
+            return llm, p
+        except LLMError as e:
+            if getattr(e, "oom", False):
+                log(f"    {p['model']} does not fit in memory here; trying a lighter profile")
+                err = e
+                continue
+            raise
+    raise err or LLMError("No model could be loaded.")
+
+
+def _ensure_pulled(llm, model, yes):
+    if llm.has(model):
+        return
+    if not yes:
+        if not sys.stdin.isatty():
+            raise LLMError(f"Model '{model}' is not downloaded. Run with --yes to download it, or: ollama pull {model}")
+        if input(f"Download {model} now? [Y/n] ").strip().lower() in ("n", "no"):
+            raise LLMError(f"Model '{model}' is needed. Run: ollama pull {model}")
+    need = next((p["est_gb"] for p in P.PROFILES if p["model"] == model), 0) * 1.2 + 0.5
+    if P.free_gb(str(HERE)) < need:
+        raise LLMError(f"Not enough free disk for {model}: need about {need:.1f} GB. Free space or choose a lighter profile (--profile lite).")
+    log(f"    downloading {model} (one time)")
+    llm.pull(model, lambda t: print("\r    " + t.ljust(48), end="", file=sys.stderr, flush=True))
+    log("")
+
+
+def choose_profile_interactive(hw):
+    """Show the table and let a person choose. Enter accepts the suggestion."""
+    print(f"\nThis computer: {hw['name']}", file=sys.stderr)
+    for r in P.table(hw):
+        print(f"  {r[0]:9}{r[2]:14}{r[3]:9}{r[4]:12}{r[5]}", file=sys.stderr)
+    rec = P.auto_profile(hw)
+    ans = input(f"Profile [{rec}]: ").strip().lower()
+    return ans or rec
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("idea", nargs="?", help="the raw idea, in your own words")
+    ap.add_argument("--idea-file")
+    ap.add_argument("--platforms", default="linkedin,reel,short")
+    ap.add_argument("--top", type=int, default=1, help="how many of the best-scoring angles to produce")
+    ap.add_argument("--offline", action="store_true", help="skip network trend sources (manual inputs still used)")
+    ap.add_argument("--profile", help="auto | " + " | ".join(p["id"] for p in P.PROFILES))
+    ap.add_argument("--model", help="use this exact Ollama model instead of a profile (licence not checked)")
+    ap.add_argument("--cpu", action="store_true", help="ignore the GPU")
+    ap.add_argument("--eco", action="store_true", help="light on the computer: one profile lighter, smaller context, half the CPU threads, low priority")
+    ap.add_argument("--keep-loaded", action="store_true", help="leave the model in memory after the run")
+    ap.add_argument("--render", action="store_true", help="after writing files, render the video with render.py (model is unloaded first)")
+    ap.add_argument("--draft", action="store_true", help="with --render: cheapest clips, to check the look")
+    ap.add_argument("--yes", action="store_true", help="download models without asking")
+    ap.add_argument("--setup", action="store_true", help="show hardware, choose and download a model, test it, exit")
+    ap.add_argument("--config", default=str(HERE / "config.json"))
+    ap.add_argument("--out", default=str(HERE / "out"))
+    a = ap.parse_args(argv)
+    cfg = json.loads(Path(a.config).read_text("utf-8"))
+    hw = P.detect_hw(a.cpu)
+    if a.eco:
+        lower_priority()
+    if a.setup and not a.profile and not a.model and sys.stdin.isatty() and not a.yes:
+        a.profile = choose_profile_interactive(hw)
+    idea = ""
+    if not a.setup:
+        idea = (Path(a.idea_file).read_text("utf-8") if a.idea_file else a.idea or sys.stdin.read()).strip()
+        if not idea:
+            ap.error("give an idea")
+    brand, posts = B.load()
+    try:
+        log(f"0/5 model  ({hw['name']})")
+        llm, prof = prepare_model(cfg, a, hw)
+        log(f"    using {prof['name']}: {prof['model']}  [{prof['licence']}]")
+        if a.setup:
+            log("Ready. Run:  python content_engine.py \"your idea\"")
+            return 0
+        log("1/5 research")
+        res = research.run(idea, cfg, llm, brand["audience"], a.offline, str(HERE / "inputs"))
+        for k, v in res["status"].items():
+            log(f"    {k}: {v}")
+        log("2/5 angles")
+        angles = score.score(ideate.run(idea, brand, posts, res["items"], llm), res["items"], posts, brand, cfg["weights"])
+        picks = angles[: a.top]
+        evidence = "\n".join([idea, json.dumps(brand["products"])] + [t["title"] + " " + t.get("text", "") for t in res["items"]]
+                             + [p["hook"] + " " + p["topic"] for p in posts])
+        plats = [p for p in a.platforms.split(",") if p in cfg["platforms"]]
+        stamp = datetime.now().strftime("%Y%m%d-%H%M")
+        pkgs = []
+        for n, ang in enumerate(picks, 1):
+            log(f"3/5 video prompts for angle {n}: {ang['hook']}")
+            ev = evidence + "\n" + ang["evidence"]
+            vids, copies = {}, {}
+            for aspect in dict.fromkeys(cfg["platforms"][p]["aspect"] for p in plats):
+                tag = f"{slug(ang['hook'], 24)}-{aspect.replace(':', 'x')}"
+                script, jobs, iss = build_video(llm, ang, brand, aspect, tag, ev, cfg["repair_rounds"])
+                vids[aspect] = {"title": script["title"], "script": script, "jobs": jobs, "issues": iss}
+            log("4/5 platform copy")
+            for p in plats:
+                aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
+                c, iss = build_copy(llm, ctype, ang, vids[aspect]["script"], brand, posts, ev, cfg["repair_rounds"])
+                copies[p] = {"type": ctype, "aspect": aspect, "copy": c, "issues": iss}
+            pkgs.append({"idea": idea, "angle": ang, "videos": vids, "copy": copies, "research": res,
+                         "model": prof["model"], "profile": prof["id"], "generated_at": datetime.now().isoformat(timespec="seconds")})
+    except LLMError as e:
+        log("ERROR:", e)
+        return 1
+    except KeyboardInterrupt:
+        log("stopped")
+        return 130
+    finally:
+        if "llm" in locals() and not a.keep_loaded:
+            llm.unload()
+    log("5/5 writing files")
+    unresolved = 0
+    for n, pkg in enumerate(pkgs, 1):
+        d = Path(a.out) / f"{stamp}-{slug(idea, 30)}-{n}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "research.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), "utf-8")
+        (d / "angles.json").write_text(json.dumps(angles, indent=2, ensure_ascii=False), "utf-8")
+        (d / "package.json").write_text(json.dumps(pkg, indent=2, ensure_ascii=False), "utf-8")
+        (d / "package.md").write_text(markdown(pkg), "utf-8")
+        with open(d / "video_jobs.jsonl", "w", encoding="utf-8") as f:
+            for v in pkg["videos"].values():
+                for j in v["jobs"]:
+                    f.write(json.dumps(j, ensure_ascii=False) + "\n")
+        errs = sum(1 for v in pkg["videos"].values() for i in v["issues"] if i[0] == "error") + \
+            sum(1 for c in pkg["copy"].values() for i in c["issues"] if i[0] == "error")
+        unresolved += errs
+        log(f"    {d}  ({errs} unresolved errors)")
+        if a.render:
+            import render as R
+            for asp in pkg["videos"]:
+                try:
+                    R.main([str(d), "--aspect", asp] + (["--draft"] if a.draft else []))
+                except SystemExit as e:  # no local video tool: the prompt files are still written
+                    log(str(e.code))
+    return 2 if unresolved else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

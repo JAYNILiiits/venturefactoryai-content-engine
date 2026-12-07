@@ -1,0 +1,49 @@
+{
+ "llm": {
+  "profile": "auto",
+  "url": "http://127.0.0.1:11434",
+  "temperature": 0.6,
+  "num_ctx": 4096
+ },
+ "research": {
+  "sources": [
+   "hackernews",
+   "mastodon",
+   "wikipedia",
+   "google_trends",
+   "youtube",
+   "instagram"
+  ],
+  "geo": "IN",
+  "region": "IN",
+  "wiki_lang": "en",
+  "mastodon_instance": "mastodon.social",
+  "youtube_categories": [
+   "28",
+   "27"
+  ],
+  "youtube_search": false,
+  "top": 12
+ },
+ "weights": {
+  "trend": 0.3,
+  "brand": 0.25,
+  "novelty": 0.25,
+  "hook": 0.2
+ },
+ "platforms": {
+  "linkedin": {
+   "aspect": "16:9",
+   "copy": "linkedin"
+  },
+  "reel": {
+   "aspect": "9:16",
+   "copy": "instagram"
+  },
+  "short": {
+   "aspect": "9:16",
+   "copy": "youtube"
+  }
+ },
+ "repair_rounds": 2
+}

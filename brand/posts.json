@@ -1,0 +1,29 @@
+{
+ "_note": "VentureFactory.AI company page, read by Jay on 2026-12-07 (112 followers). Reaction/comment counts are small, so rankings are weak evidence. Hooks are the opening lines.",
+ "posts": [
+  {"age_days": 4,  "format": "image",    "reactions": 3,  "comments": 0, "topic": "map the real process before automating it",
+   "hook": "A process can look tidy on paper and work very differently in practice."},
+  {"age_days": 5,  "format": "article",  "reactions": 3,  "comments": 0, "topic": "preserving the reasoning behind business decisions",
+   "hook": "Ever find yourself in a meeting asking, \"Didn't we already discuss this?\""},
+  {"age_days": 7,  "format": "image",    "reactions": 4,  "comments": 0, "topic": "AI60 consultation offer (ended 3 Dec 2026)",
+   "hook": "If you've been curious about AI for your business, start with a question your team already has."},
+  {"age_days": 7,  "format": "image",    "reactions": 3,  "comments": 0, "topic": "repetitive workload, Thanksgiving plate",
+   "hook": "As a business grows, so does the list of things that need to get done."},
+  {"age_days": 7,  "format": "image",    "reactions": 5,  "comments": 0, "topic": "right information to the right person at the right time",
+   "hook": "Sometimes the challenge is finding the information you need."},
+  {"age_days": 14, "format": "document", "reactions": 5,  "comments": 1, "topic": "GETAI Foundation, AI awareness for left-out communities",
+   "hook": "AI is already part of everyday life."},
+  {"age_days": 14, "format": "image",    "reactions": 5,  "comments": 0, "topic": "start from the desired outcome (PwC blueprint)",
+   "hook": "AI initiatives are easier to shape when the intended business outcome is clear."},
+  {"age_days": 14, "format": "image",    "reactions": 3,  "comments": 0, "topic": "common data layer over legacy systems",
+   "hook": "Often, you can continue using the systems you currently use."},
+  {"age_days": 21, "format": "unknown",  "reactions": 12, "comments": 2, "topic": "AI myth or fact quiz",
+   "hook": "How much do we really know about AI?"},
+  {"age_days": 21, "format": "text",     "reactions": 6,  "comments": 0, "topic": "case: first use case revealed other quick wins",
+   "hook": "A leadership team came to us with a clear idea of where they wanted to use AI."},
+  {"age_days": 21, "format": "text",     "reactions": 5,  "comments": 0, "topic": "AI agents as the pulley for repetitive tasks (EmployAgents.AI)",
+   "hook": "For generations, drawing water from a well meant repeating the same physical effort day after day."},
+  {"age_days": 21, "format": "document", "reactions": 4,  "comments": 0, "topic": "collective of ten independently led AI organisations",
+   "hook": "AI isn't limited to one discipline, one industry or one kind of problem."}
+ ]
+}
