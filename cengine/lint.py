@@ -27,6 +27,36 @@ def text_issues(text, brand, where):
     return out
 
 
+AI_PHRASES = re.compile(r"(^|[.?\n]\s*)(here'?s (why|how|what|the)|let'?s (dive|talk|explore|break)|the result\?|the best part\?|the truth is|"
+                        r"imagine (a|if|this)|what if i told you|plot twist|spoiler|think about it|the bottom line|key takeaway)", re.I)
+AI_WORDS = re.compile(r"\b(crucial|pivotal|foster(ing)?|streamlin\w*|realm|embark\w*|resonat\w*|intricate|meticulous\w*|holistic|"
+                      r"deep dive|bustling|seamlessly|underscore\w*|showcas\w*|nestled|vibrant|ever-growing|thrive|thriving)\b", re.I)
+TRIPLE = re.compile(r"\b(\w+), (\w+),? and (\w+)\b")
+
+
+def human_issues(text, where):
+    """Signs that text reads as machine-written. Errors for stock AI openers, warnings for softer tells."""
+    out, t = [], text or ""
+    for m in AI_PHRASES.finditer(t):
+        out.append(("error", where, f"sounds machine-written: '{m.group(2).strip()}'"))
+    for m in set(x.group(0).lower() for x in AI_WORDS.finditer(t)):
+        out.append(("warn", where, f"'{m}' is a word people notice in AI text; use a plainer one"))
+    if len(TRIPLE.findall(t)) >= 2:
+        out.append(("warn", where, "two or more lists of three; vary the rhythm"))
+    sents = [len(x.split()) for x in re.split(r"(?<=[.?])\s+", re.sub(r"\s+", " ", t)) if len(x.split()) > 2]
+    if len(sents) >= 6:
+        mean = sum(sents) / len(sents)
+        sd = (sum((n - mean) ** 2 for n in sents) / len(sents)) ** 0.5
+        if sd < 3.0:
+            out.append(("warn", where, "every sentence is about the same length; mix a short one with a longer one"))
+    starts = [x.split()[0].lower() for x in re.split(r"(?<=[.?])\s+", t) if x.split()]
+    if starts and max(starts.count(w) for w in set(starts)) >= 4 and len(starts) < 14:
+        out.append(("warn", where, "many sentences start with the same word"))
+    if len(re.findall(r"\?", t)) >= 3 and len(re.findall(r"\?\s+\w[^.?]*\?", t)) >= 1:
+        out.append(("warn", where, "several questions in a row; ask one at most"))
+    return out
+
+
 def number_issues(text, evidence, where):
     out, ev = [], (evidence or "").lower()
     for n in re.findall(r"(?<![\w#])\d[\d,.]*%?", text or ""):
@@ -36,11 +66,11 @@ def number_issues(text, evidence, where):
     return out
 
 
-def copy_issues(platform, c, brand, evidence):
+def copy_issues(platform, c, brand, evidence, li_words=None):
     out = []
     if platform == "linkedin":
         body, tags = c["post"], c["hashtags"]
-        lo, hi = brand["voice"]["linkedin_words"]
+        lo, hi = li_words or brand["voice"]["linkedin_words"]
         n = words(body)
         if not lo <= n <= hi:
             out.append(("error", "linkedin.post", f"{n} words; target {lo} to {hi}"))
@@ -71,7 +101,37 @@ def copy_issues(platform, c, brand, evidence):
             out.append(("error", "youtube.description", "over 150 words"))
         text = c["title"] + "\n" + c["description"]
     out += text_issues(text, brand, platform)
+    out += human_issues(text, platform)
     out += number_issues(text, evidence, platform)
+    return out
+
+
+def carousel_issues(car, brand, evidence, n=7):
+    out, sl = [], car.get("slides", [])
+    if not sl:
+        return [("error", "carousel", "no slides")]
+    if sl[0]["kind"] != "cover":
+        out.append(("error", "carousel.slide1", "the first slide must be kind cover"))
+    if sl[-1]["kind"] != "cta":
+        out.append(("error", f"carousel.slide{len(sl)}", "the last slide must be kind cta"))
+    if not n - 1 <= len(sl) <= n + 1:
+        out.append(("error", "carousel", f"{len(sl)} slides; make {n}"))
+    for i, s in enumerate(sl, 1):
+        w = f"carousel.slide{i}"
+        if words(s["headline"]) > 11:
+            out.append(("error", w + ".headline", f"{words(s['headline'])} words; at most 10"))
+        if words(s["body"]) > 45:
+            out.append(("error", w + ".body", f"{words(s['body'])} words; at most 40"))
+        if words(s["label"]) > 4:
+            out.append(("error", w + ".label", "label is 1 to 3 words"))
+        for p in s.get("points", []):
+            if words(p) > 14:
+                out.append(("error", w + ".points", f"point '{p[:30]}...' is over 12 words"))
+        if not s["body"].strip() and not s.get("points") and s["kind"] not in ("cover", "insight"):
+            out.append(("error", w, "slide has a headline only; add a body line or points"))
+        txt = " ".join([s["headline"], s["body"]] + s.get("points", []))
+        out += text_issues(txt, brand, w) + number_issues(txt, evidence, w)
+    out += human_issues(" ".join(s["body"] for s in sl), "carousel")
     return out
 
 

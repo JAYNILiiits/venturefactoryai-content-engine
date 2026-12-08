@@ -71,7 +71,12 @@ def voice_ready():
 
 
 def status():
-    return {"ffmpeg": bool(ensure_ffmpeg()), "pillow": have_pillow(), "voice": "natural" if voice_ready() else "system"}
+    try:
+        import pypdf  # noqa: F401
+        pdf = True
+    except ImportError:
+        pdf = False
+    return {"ffmpeg": bool(ensure_ffmpeg()), "pillow": have_pillow(), "pdf": pdf, "voice": "natural" if voice_ready() else "system"}
 
 
 def install_voice(progress=None):
@@ -106,9 +111,9 @@ def install_voice(progress=None):
 
 def install():
     """pip install Pillow + a bundled ffmpeg. Returns (ok, message)."""
-    r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "pillow", "imageio-ffmpeg", "numpy"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "pillow", "imageio-ffmpeg", "numpy", "pypdf"], capture_output=True, text=True)
     if r.returncode != 0 and "externally-managed" in (r.stderr or ""):
-        r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "--break-system-packages", "pillow", "imageio-ffmpeg", "numpy"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "--break-system-packages", "pillow", "imageio-ffmpeg", "numpy", "pypdf"], capture_output=True, text=True)
     if r.returncode != 0:
         return False, (r.stderr or "pip failed").strip().splitlines()[-1][:200]
     import importlib

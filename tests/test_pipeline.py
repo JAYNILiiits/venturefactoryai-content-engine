@@ -47,6 +47,18 @@ COPY = {"copy_instagram": {"title": "Hand off the repeat work", "caption": "The 
         "copy_youtube": {"title": "Your task list keeps growing. Here is one way to start", "description": "AI can help with repetitive tasks. Start with one.\nLearn more: <link>", "tags": ["ai", "business"]}}
 
 
+def story(title, hook, style):
+    return {"title": title, "hook": hook, "angle": "A different way in", "point": "Repetitive work piles up quietly", "takeaway": "Start with one task your team finds tiring.",
+            "style": style, "arc": ["Monday report", "Copying eats the morning", "An agent does the copying", "People keep the decisions"],
+            "why_now": "evergreen", "trend_refs": ["T1"], "evidence": "none", "carousel": "scene, problem, how, steps"}
+
+STORIES = {"storylines": [story("The Monday report", "The weekly report is due at ten and nobody has started", "story"),
+                          story("Three mistakes", "Most teams automate the wrong task first", "mistakes"),
+                          story("Myth or not", "People think agents replace teams. They take the copying.", "myth")]}
+DEMO_CAR = json.loads((ROOT / "demo" / "demo_storyboard.json").read_text("utf-8"))["carousel"]
+BAD_CAR = {"title": "x", "slides": DEMO_CAR["slides"][1:]}  # no cover: repair must run
+
+
 class Mock(BaseHTTPRequestHandler):
     calls = []
     models = ["qwen2.5:3b"]
@@ -85,6 +97,7 @@ class Mock(BaseHTTPRequestHandler):
         if "format" not in body:  # warm-up ping
             return self._send({"message": {"content": "pong"}})
         title, user = body["format"]["title"], body["messages"][-1]["content"]
+        Mock.last_user = user
         fix = "Fix ONLY" in user
         Mock.calls.append((title, fix))
         if title == "queries":
@@ -93,6 +106,12 @@ class Mock(BaseHTTPRequestHandler):
             out = ANGLES
         elif title == "script":
             out = GOOD_SCRIPT if fix else BAD_SCRIPT
+        elif title == "storylines":
+            out = STORIES
+        elif title == "storyline":
+            out = story("The Monday report, shorter", "Ten o'clock. The report is still a copy job.", "story")
+        elif title == "carousel":
+            out = DEMO_CAR if fix else BAD_CAR
         elif title == "copy_linkedin":
             out = GOOD_LI if fix else BAD_LI
         else:
@@ -263,6 +282,75 @@ class Tests(unittest.TestCase):
         pkg = json.loads((d / "package.json").read_text("utf-8"))
         self.assertEqual(list(pkg["copy"]), ["linkedin"])
         self.assertEqual(vf.main(["--bench"] + base), 0)
+
+    def test_storyline_board_pick_back_and_carousel(self):
+        from cengine import sources as SRC
+        SRC.STATE = Path(self.tmp) / "srcstate"
+        Mock.models[:] = ["qwen2.5:3b"]
+        out = Path(self.tmp) / "out_board"
+        base = ["--out", str(out), "--model", "qwen2.5:3b", "--yes", "--config", self._cfg()]
+        note = SRC.add_note("attach", "Our ops team copies numbers from three systems into the Monday report every week.", "Ops note")
+        self.assertEqual(note["use"], "facts")
+        brain = SRC.Store("brain").add("Field guide", "Internal use only. A scene first, then the problem.", "file", name="guide.pdf")
+        self.assertEqual(brain["use"], "style")                                     # company documents teach style only
+        self.assertEqual(SRC.retrieve("Monday report copying", [note["id"]])[0]["doc"], "Ops note")
+        self.assertFalse([p for p in SRC.retrieve("scene problem") if p["doc"] == "Field guide"])  # never used for facts
+        Mock.calls.clear()
+        self.assertEqual(vf.main(["AI agents for repetitive reporting", "--stage", "storylines", "--attach", note["id"]] + base), 0)
+        bd = next(out.iterdir())
+        sl = json.loads((bd / "storylines.json").read_text("utf-8"))["stories"]
+        self.assertEqual(len(sl), 3)
+        self.assertEqual(len({x["style"] for x in sl}), 3)
+        self.assertEqual([c[0] for c in Mock.calls], ["storylines"])                 # one model call for three storylines
+        self.assertIn("Ops note", json.dumps(Mock.last_user))                         # the attached note reached the writer
+        first = sl[0]["id"]
+        self.assertIn(vf.main(["--board", str(bd), "--pick", str(first), "--outputs", "posts,carousel"] + base), (0, 2))
+        run = out / (bd.name.replace("-board", "") + f"-s{first}")
+        pkg = json.loads((run / "package.json").read_text("utf-8"))
+        self.assertEqual(pkg["videos"], {})
+        self.assertEqual(pkg["carousel"]["slides"][0]["kind"], "cover")
+        self.assertIn(("carousel", True), Mock.calls)                                 # repaired the missing cover
+        self.assertEqual(set(pkg["copy"]), {"linkedin", "reel"})
+        # go back and make another storyline: the first stays
+        other = sl[1]["id"]
+        self.assertIn(vf.main(["--board", str(bd), "--pick", str(other), "--outputs", "posts"] + base), (0, 2))
+        made = {x["id"]: x.get("made") for x in json.loads((bd / "storylines.json").read_text("utf-8"))["stories"]}
+        self.assertTrue(made[first] and made[other] and made[first] != made[other])
+        self.assertEqual(vf.main(["--board", str(bd), "--more"] + base), 0)
+        self.assertEqual(len(json.loads((bd / "storylines.json").read_text("utf-8"))["stories"]), 6)
+        self.assertEqual(vf.main(["--board", str(bd), "--tweak", str(first), "--comment", "shorter hook"] + base), 0)
+        b2 = json.loads((bd / "storylines.json").read_text("utf-8"))
+        self.assertEqual(b2["stories"][0]["tweaked"], "shorter hook")
+        self.assertEqual(len(b2["history"]), 1)
+        rc = vf.main(["--edit", str(run), "--comment", "Make slide 2 calmer", "--scope", "carousel"] + base)
+        self.assertIn(rc, (0, 2))
+        self.assertTrue((out / (run.name + "-v2") / "package.json").exists())
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            return
+        import carousel
+        pdf = carousel.render(run)
+        self.assertTrue(pdf.exists() and len(list((run / "carousel").glob("slide-*.png"))) == len(pkg["carousel"]["slides"]))
+
+    def test_readers_and_human_lint(self):
+        from cengine import sources as SRC
+        t, x = SRC.read_html("<html><head><title>T</title><meta name='description' content='About us'></head><body><nav>Menu</nav>"
+                             "<h1>Big idea</h1><p>First paragraph here.</p><script>var a</script><footer>c</footer></body></html>")
+        self.assertEqual(t, "T")
+        self.assertEqual(x, "About us\nBig idea\nFirst paragraph here.")
+        self.assertEqual(SRC.clean("V E N T U R E FAC TO RY"), "VENTURE FAC TO RY")
+        import io, zipfile
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>Hello from a Word file with enough words to read properly here.</w:t></w:r></w:p></w:body></w:document>")
+        self.assertIn("Hello from a Word file", SRC.read_bytes("a.docx", b.getvalue())[1])
+        with self.assertRaises(SRC.SourceError):
+            SRC.read_bytes("photo.png", b"x")
+        with self.assertRaises(SRC.SourceError):
+            SRC.read_link("http://localhost:8000/x")
+        self.assertTrue([i for i in lint.human_issues("Here's why this matters. The result? Teams streamline everything.", "t") if i[0] == "error"])
+        self.assertFalse(lint.human_issues("A buyer opens the report at seven. It is late again, and the call starts in ten minutes.", "t"))
 
     def _cfg(self):
         cfg = json.loads((ROOT / "config.json").read_text("utf-8"))

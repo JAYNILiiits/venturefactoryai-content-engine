@@ -25,6 +25,14 @@ CRAFT = ("Craft: open on a specific, recognisable moment from the viewer's own w
          "(a new fact, a turn, a contrast) so the viewer never feels the video stall; the last line connects back to the first so it loops.")
 
 
+HUMAN = ("Write like a person who has sat in these meetings, not like a brand or an AI: name concrete things (a Monday report, a bid file, "
+         "a night shift), mix one short sentence with a longer one, use plain verbs. Never use: 'Here's', 'Let's dive', 'The result?', 'The truth is', "
+         "'Imagine', 'In today's', 'game', 'unlock', 'crucial', 'pivotal', 'seamless', 'streamline', 'foster', 'realm', 'embark', 'robust', "
+         "lists of exactly three adjectives, 'not X, it's Y' flips, rhetorical question chains, emojis, exclamation marks or dashes as punctuation.")
+POST_LENGTHS = {"short": (40, 110), "standard": (90, 180), "long": (170, 300)}
+CAROUSEL_KINDS = ["cover", "scene", "problem", "how", "compare", "steps", "chain", "insight", "cta"]
+
+
 def style_line(style):
     if style in STYLES:
         return "Format: " + STYLES[style] + " "
@@ -47,22 +55,29 @@ COPY_SCHEMAS = {
         "title": {"type": "string"}, "description": {"type": "string"}, "tags": {"type": "array", "maxItems": 8, "items": {"type": "string"}}}}}
 
 
-def _sys(brand):
-    return (f"You write for {brand['name']}: {brand['about']}\nVoice rules:\n{B.voice_block(brand)}\nReply with JSON only.")
+def _sys(brand, style=""):
+    return (f"You write for {brand['name']}: {brand['about']}\nVoice rules:\n{B.voice_block(brand)}\n" + (style + "\n" if style else "") + "Reply with JSON only.")
 
 
-def write_script(llm, angle, brand, aspect, also=None, progress=None, length="standard", style="auto"):
+def _arc(angle):
+    a = angle.get("arc") or []
+    return ("Storyline beats to follow, in order:\n" + "\n".join(f"{i}. {b}" for i, b in enumerate(a, 1)) + "\n") if a else ""
+
+
+def write_script(llm, angle, brand, aspect, also=None, progress=None, length="standard", style="auto", knowledge="", house=""):
     v = brand["visual"]
+    style = angle.get("style") if style == "auto" and angle.get("style") in STYLES else style
     lo, hi, n = LENGTHS.get(length, LENGTHS["standard"])
     user = (f"Make a {lo} to {hi} second {aspect} explainer video script"
             + (f" that also works cropped to {', '.join(also)}: keep the main subject centred" if also else "") + f".\nHook: {angle['hook']}\nPoint: {angle['point']}\n"
-            f"Takeaway: {angle['takeaway']}\nEvidence to rely on: {angle['evidence']}\n\n"
+            f"Takeaway: {angle['takeaway']}\nEvidence to rely on: {angle['evidence']}\n{_arc(angle)}"
+            + (f"{knowledge}\n" if knowledge else "") + "\n"
             f"Visual world (every shot must live inside it): {v['style']}\nRecurring motif: {v['anchors']}\n\n"
             f"Rules: {n} shots, each one continuous clip of 4, 6 or 8 seconds with ONE action and ONE camera move. "
             "Beats in order: hook, then setup and turn (these may repeat), then payoff, then cta (optional). " + style_line(style) + CRAFT + "  Describe concrete visible things (objects, materials, "
             "motion), not ideas. No people on camera. voiceover is a narrator: at most 2 spoken words per second of the clip. "
-            "on_screen_text is at most 6 words and is added in editing. Do not invent statistics.")
-    return llm.json(_sys(brand), user, SCRIPT_SCHEMA, max_tokens=3000, progress=progress)
+            "on_screen_text is at most 6 words and is added in editing. Do not invent statistics. " + HUMAN)
+    return llm.json(_sys(brand, house), user, SCRIPT_SCHEMA, max_tokens=3000, progress=progress)
 
 
 def revise_script(llm, script, comment, brand, aspect, also=None, progress=None):
@@ -116,9 +131,13 @@ def render(script, brand, aspect, tag):
     return jobs
 
 
-def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None, note=None, searches=None):
+def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_pool=None, note=None, searches=None, knowledge="", house="",
+               li_words=None, carousel=False):
+    lw = li_words or brand["voice"]["linkedin_words"]
     rules = {
-        "linkedin": (f"Write the LinkedIn post, {brand['voice']['linkedin_words'][0]} to {brand['voice']['linkedin_words'][1]} words. "
+        "linkedin": (f"Write the LinkedIn post, {lw[0]} to {lw[1]} words. "
+                     + ("It goes with a carousel (document post) the reader will swipe, so the post sets up the problem and tells them what the slides show, without repeating every slide. " if carousel else "")
+                     + "For a longer post, tell it as a short story: the scene, what went wrong, what changed, the principle. "
                      "Short paragraphs. First line is a situation the reader recognises. End on one practical principle or a simple question. "
                      "title: a plain headline under 70 characters, the same promise as the video, no clickbait. "
                      "hashtags: 2 or 3, CamelCase with a leading #, topic first. Do not put hashtags in the post body. No emojis."),
@@ -127,7 +146,7 @@ def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_po
         "youtube": "Write the YouTube Shorts title (under 70 characters, plain, no clickbait), a description under 100 words that "
                    "ends with the line 'Learn more: <link>', and up to 6 tags."}[platform]
     srch = searches or {}
-    ph = (srch.get("youtube") if platform == "youtube" else srch.get("google")) or []
+    ph = (srch.get("youtube") if platform == "youtube" else (srch.get("instagram") or []) + (srch.get("google") or []) if platform == "instagram" else srch.get("google")) or []
     if ph:
         rules += (" What people are searching for on " + ("YouTube" if platform == "youtube" else "Google") + " right now about this: "
                   + "; ".join(ph[:8]) + ". Use the wording of the closest search naturally in the title and first line"
@@ -136,13 +155,47 @@ def write_copy(llm, platform, angle, script, brand, posts, progress=None, tag_po
     if pool and platform != "youtube":
         rules += " Tags that are trending or relevant right now (use the ones that truly fit the topic, do not force any): " + ", ".join(p["tag"] for p in pool) + "."
     user = (f"{rules}\n\nHook: {angle['hook']}\nPoint: {angle['point']}\nTakeaway: {angle['takeaway']}\n"
-            f"Video voiceover: {' '.join(s['voiceover'] for s in script['shots'])}\n"
+            + (f"Video voiceover: {' '.join(s['voiceover'] for s in script['shots'])}\n" if script else _arc(angle))
+            + (f"{knowledge}\n" if knowledge else "") +
             f"Examples of our tone (do not copy): {' | '.join(B.sample_hooks(posts))}\n"
             "Do not invent statistics, offers or quotes. Write like a person, not a brand: first line is a specific observation, "
-            "no 'In today's fast-paced world', no 'Here's the thing', no rhetorical lists of three, no emojis."
+            "no 'In today's fast-paced world', no 'Here's the thing', no rhetorical lists of three, no emojis. " + HUMAN
             + (f"\nThe editor asked for this change, apply it: {note}" if note else ""))
-    out = llm.json(_sys(brand), user, COPY_SCHEMAS[platform], max_tokens=650, progress=progress)
+    out = llm.json(_sys(brand, house), user, COPY_SCHEMAS[platform], max_tokens=650 if lw[1] <= 180 else 1000, progress=progress)
     if platform in ("linkedin", "instagram"):
         lo, hi = brand["voice"]["hashtags"]["count"] if platform == "linkedin" else (3, 5)
         out["hashtags"] = tags.finalize(out.get("hashtags", []), tag_pool or [], lo, hi)
     return out
+
+
+# ------------------------------------------------------------------ carousel: a swipeable document post (LinkedIn PDF, Instagram slides)
+def carousel_schema(n):
+    return {"title": "carousel", "type": "object", "required": ["title", "slides"], "properties": {
+        "title": {"type": "string"},
+        "slides": {"type": "array", "minItems": max(4, n - 1), "maxItems": n + 1, "items": {
+            "type": "object", "required": ["kind", "label", "headline", "body", "points"], "properties": {
+                "kind": {"type": "string", "enum": CAROUSEL_KINDS}, "label": {"type": "string"}, "headline": {"type": "string"},
+                "body": {"type": "string"}, "points": {"type": "array", "maxItems": 4, "items": {"type": "string"}}}}}}}
+
+
+def write_carousel(llm, angle, brand, posts, n=7, progress=None, knowledge="", house="", note=None, current=None):
+    hs = "; ".join((brand.get("house_style") or {}).get("series", []))
+    if current:
+        head = (f"Here is the current carousel as JSON:\n{json.dumps(current, ensure_ascii=False)}\nThe editor asked for this change, apply it and keep "
+                f"everything else: \"{note}\"\n")
+    else:
+        head = ""
+    user = (head + f"Make a {n} slide carousel (a swipeable LinkedIn document post, also posted on Instagram) for this storyline.\n"
+            f"Hook: {angle['hook']}\nPoint: {angle['point']}\nTakeaway: {angle['takeaway']}\nEvidence: {angle.get('evidence', 'none')}\n{_arc(angle)}"
+            + (f"Planned slides: {angle['carousel']}\n" if angle.get("carousel") else "")
+            + (f"{knowledge}\n" if knowledge else "")
+            + "Build it like our field guides: slide 1 kind cover (the hook as headline, body is one line saying what the reader will get); "
+            "then slides such as scene (a named role at a real moment), problem, how (what the AI does, in plain words, plus an everyday comparison), "
+            "compare (points written as 'Before: ...' and 'After: ...' or 'Myth: ...' and 'Reality: ...'), steps (2 to 4 points), "
+            "chain (2 to 4 points that each cause the next), insight (one line worth saving); the last slide kind cta (one small first step, "
+            "and the line 'Start with one hour: venturefactory.ai'). "
+            "label: 1 to 3 words shown small above the headline, like THE SCENE or WHY THIS WORKS. headline: at most 10 words. "
+            "body: at most 40 words, may be empty when points carry the slide. points: each at most 12 words. One idea per slide; "
+            "each slide must make the reader want the next one. title: the carousel name for the PDF file"
+            + (f" (our series names, use one only if it fits: {hs})" if hs else "") + ". Do not invent statistics, clients or quotes. " + HUMAN)
+    return llm.json(_sys(brand, house), user, carousel_schema(n), max_tokens=1800, progress=progress)

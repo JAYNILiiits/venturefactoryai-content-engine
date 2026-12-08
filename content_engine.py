@@ -6,6 +6,7 @@ Local only (Ollama), no paid API.
   python content_engine.py --profile accurate "..."  force a model profile (see: python profiles.py)"""
 import argparse
 import os
+import re
 import shutil
 import time
 import json
@@ -16,6 +17,7 @@ from pathlib import Path
 import profiles as P
 from cengine import tags as TG
 from cengine import brand as B, compose, ideate, lint, research, score
+from cengine import sources as SRC
 from cengine.llm import LLMError, Ollama
 from cengine.textutil import slug
 
@@ -39,8 +41,9 @@ def _prog(what):
     return cb
 
 
-def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, length="standard", style="auto"):
-    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script"), length=length, style=style))
+def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, length="standard", style="auto", knowledge="", house=""):
+    script = compose.snap_seconds(compose.write_script(llm, angle, brand, aspect, also=also, progress=_prog("script"), length=length, style=style,
+                                                       knowledge=knowledge, house=house))
     for r in range(rounds + 1):
         jobs = compose.render(script, brand, aspect, tag)
         issues = compose.length_issue(script, length) + lint.script_issues(script, brand, evidence) + [i for j in jobs for i in lint.prompt_issues(j)]
@@ -52,10 +55,12 @@ def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, len
     return script, jobs, issues
 
 
-def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds, pool=None, searches=None):
-    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"), tag_pool=pool, searches=searches)
+def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds, pool=None, searches=None, knowledge="", house="", li_words=None,
+               carousel=False, note=None):
+    c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"), tag_pool=pool, searches=searches,
+                           knowledge=knowledge, house=house, li_words=li_words, carousel=carousel, note=note)
     for r in range(rounds + 1):
-        issues = lint.copy_issues(platform, c, brand, evidence)
+        issues = lint.copy_issues(platform, c, brand, evidence, li_words)
         errs = [i for i in issues if i[0] == "error"]
         if not errs or r == rounds:
             break
@@ -93,15 +98,20 @@ def next_version_dir(d):
 
 
 def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
-    """Apply a written comment to a finished run. Writes a NEW version folder (the old one stays). Returns (folder, unresolved errors)."""
+    """Apply a written comment to a finished run. Writes a NEW version folder (the old one stays). Returns (folder, unresolved errors).
+    scope: video, posts, carousel or both (video and posts)."""
     pkg = json.loads((src / "package.json").read_text("utf-8"))
     try:
         res = json.loads((src / "research.json").read_text("utf-8"))
     except (OSError, ValueError):
         res = {"items": []}
-    ev = evidence_for(pkg["idea"], brand, posts, res, pkg["angle"])
+    kn, kn_text = knowledge_for(story_query(pkg["idea"], pkg["angle"]), pkg.get("attach") or [])
+    house = SRC.style_block(brand)
+    ev = evidence_for(pkg["idea"], brand, posts, res, pkg["angle"]) + "\n" + kn_text
     pool = pkg.get("tag_pool") or []
-    if scope in ("video", "both"):
+    opts = pkg.get("options") or {}
+    li_words = compose.POST_LENGTHS.get(opts.get("post_length")) if opts.get("post_length") else None
+    if scope in ("video", "both") and pkg["videos"]:
         asps = list(pkg["videos"])
         log("1/2 rewriting the storyboard from your comment")
         script = compose.snap_seconds(compose.revise_script(llm, pkg["videos"][asps[0]]["script"], comment, brand, asps[0], also=asps[1:], progress=_prog("script")))
@@ -118,29 +128,29 @@ def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
             jb = compose.render(script, brand, asp, tag)
             pkg["videos"][asp] = {"title": script["title"], "script": script, "jobs": jb,
                                   "issues": lint.script_issues(script, brand, ev) + [i for j in jb for i in lint.prompt_issues(j)]}
+    if scope == "carousel" and pkg.get("carousel"):
+        log("1/1 rewriting the carousel")
+        cur = {"title": pkg["carousel"]["title"], "slides": pkg["carousel"]["slides"]}
+        pkg["carousel"] = build_carousel(llm, pkg["angle"], brand, posts, ev, cfg["repair_rounds"], pkg["carousel"].get("n", 7), kn, house, note=comment, current=cur)
+        log("")
     if scope in ("posts", "both"):
         log("2/2 rewriting the posts")
         for p, cp in list(pkg["copy"].items()):
             if platform and p != platform:
                 continue
-            asp = cp["aspect"]
-            script_ = pkg["videos"][asp]["script"]
-            c = compose.write_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, progress=_prog(p + " copy"), tag_pool=pool, note=comment, searches=res.get("searches"))
-            for r in range(cfg["repair_rounds"] + 1):
-                iss = lint.copy_issues(cp["type"], c, brand, ev)
-                errs = [i for i in iss if i[0] == "error"]
-                if not errs or r == cfg["repair_rounds"]:
-                    break
-                c = repair(llm, brand, compose.COPY_SCHEMAS[cp["type"]], c, iss, compose._sys(brand))
+            asp = cp.get("aspect")
+            script_ = pkg["videos"][asp]["script"] if asp in pkg["videos"] else None
+            c, iss = build_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, ev, cfg["repair_rounds"], pool, res.get("searches"), kn, house,
+                                li_words if cp["type"] == "linkedin" else None, carousel=bool(pkg.get("carousel")) and cp["type"] == "linkedin", note=comment)
             pkg["copy"][p] = {"type": cp["type"], "aspect": asp, "copy": c, "issues": iss}
+            log("")
     dst = next_version_dir(src)
+    hist = pkg.setdefault("edits", [])
+    hist.append({"from": src.name, "comment": comment, "scope": scope})
     write_package(dst, pkg)
     for f in ("research.json", "angles.json", "state.json"):
         if (src / f).exists():
             shutil.copy2(src / f, dst / f)
-    hist = pkg.setdefault("edits", [])
-    hist.append({"from": src.name, "comment": comment, "scope": scope})
-    write_package(dst, pkg)
     log(f"RUN_DIR={dst}  ({count_errors(pkg)} unresolved errors)")
     return dst, count_errors(pkg)
 
@@ -151,11 +161,24 @@ def evidence_for(idea, brand, posts, res, ang=None):
     return ev + ("\n" + ang["evidence"] if ang else "")
 
 
-def build_all_video(llm, cfg, brand, ang, plats, ev):
+def build_carousel(llm, ang, brand, posts, ev, rounds, n=7, knowledge="", house="", note=None, current=None):
+    car = compose.write_carousel(llm, ang, brand, posts, n, progress=_prog("carousel"), knowledge=knowledge, house=house, note=note, current=current)
+    for r in range(rounds + 1):
+        issues = lint.carousel_issues(car, brand, ev, n)
+        errs = [i for i in issues if i[0] == "error"]
+        if not errs or r == rounds:
+            break
+        log(f"  repairing carousel ({len(errs)} errors, round {r + 1})")
+        car = repair(llm, brand, compose.carousel_schema(n), car, issues, compose._sys(brand, house))
+    return {"title": car.get("title", ang.get("title", "")), "slides": car["slides"], "issues": issues, "n": n}
+
+
+def build_all_video(llm, cfg, brand, ang, plats, ev, knowledge="", house=""):
     """One script for every aspect ratio (one model call), then the prompts are rendered per aspect."""
     aspects = list(dict.fromkeys(cfg["platforms"][p]["aspect"] for p in plats)) or ["9:16"]
     tag = lambda asp: f"{slug(ang['hook'], 24)}-{asp.replace(':', 'x')}"  # noqa: E731
-    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:], length=cfg.get("video_length", "standard"), style=cfg.get("video_style", "auto"))
+    script, jobs, iss = build_video(llm, ang, brand, aspects[0], tag(aspects[0]), ev, cfg["repair_rounds"], also=aspects[1:], length=cfg.get("video_length", "standard"),
+                                    style=cfg.get("video_style", "auto"), knowledge=knowledge, house=house)
     vids = {aspects[0]: {"title": script["title"], "script": script, "jobs": jobs, "issues": iss}}
     for asp in aspects[1:]:
         sc = json.loads(json.dumps(script))
@@ -178,7 +201,136 @@ def write_package(d, pkg):
 
 def count_errors(pkg):
     return sum(1 for v in pkg["videos"].values() for i in v["issues"] if i[0] == "error") + \
-        sum(1 for c in pkg["copy"].values() for i in c["issues"] if i[0] == "error")
+        sum(1 for c in pkg["copy"].values() for i in c["issues"] if i[0] == "error") + \
+        sum(1 for i in (pkg.get("carousel") or {}).get("issues", []) if i[0] == "error")
+
+
+# ------------------------------------------------------------------ storyline board: research once, offer 3 storylines, produce the one picked
+def _jsonw(p, o):
+    p.write_text(json.dumps(o, indent=2, ensure_ascii=False), "utf-8")
+
+
+def _jsonr(p, default=None):
+    try:
+        return json.loads(p.read_text("utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def story_query(idea, st=None):
+    return idea + ((" " + st["hook"] + " " + st["point"] + " " + " ".join(st.get("arc", []))) if st else "")
+
+
+def knowledge_for(query, attach):
+    pas = SRC.retrieve(query, attach or [])
+    return SRC.knowledge_block(pas), "\n".join(p["text"] for p in pas)
+
+
+def new_storylines(llm, cfg, brand, posts, idea, res, attach, avoid=None, n=3):
+    kn, _ = knowledge_for(idea, attach)
+    st = ideate.storylines(idea, brand, posts, res["items"], llm, n=n, live=res.get("live"), ride=cfg.get("ride_trend"), searches=res.get("searches"),
+                           knowledge=kn, style=SRC.style_block(brand), avoid=avoid, progress=_prog("storylines"))
+    log("")
+    return score.score(st, res["items"], posts, brand, cfg["weights"])
+
+
+def board_create(llm, cfg, brand, posts, idea, attach, out, offline, stamp, opts):
+    log("1/2 research")
+    res = research.run(idea, cfg, llm, brand["audience"], offline, str(HERE / "inputs"))
+    for k, v in res["status"].items():
+        log(f"    {k}: {v}")
+    log("2/2 storylines")
+    stories = new_storylines(llm, cfg, brand, posts, idea, res, attach)
+    for i, x in enumerate(stories, 1):
+        x["id"] = i
+    d = Path(out) / f"{stamp}-{slug(idea, 30)}-board"
+    d.mkdir(parents=True, exist_ok=True)
+    _jsonw(d / "research.json", res)
+    _jsonw(d / "storylines.json", {"stories": stories, "history": []})
+    _jsonw(d / "state.json", {"idea": idea, "attach": attach or [], "trend": cfg.get("ride_trend", ""), "options": opts,
+                               "attach_titles": [m["title"] for m in SRC.Store("attach").list() if m["id"] in (attach or [])]})
+    log(f"RUN_DIR={d}")
+    return d
+
+
+def board_more(llm, cfg, brand, posts, d):
+    st, sl, res = _jsonr(d / "state.json"), _jsonr(d / "storylines.json"), _jsonr(d / "research.json")
+    log("1/1 three more storylines")
+    more = new_storylines(llm, cfg, brand, posts, st["idea"], res, st.get("attach"), avoid=[x["hook"] for x in sl["stories"]])
+    nid = max(x["id"] for x in sl["stories"]) + 1
+    for i, x in enumerate(more):
+        x["id"] = nid + i
+    sl["stories"] += more
+    _jsonw(d / "storylines.json", sl)
+    log(f"RUN_DIR={d}")
+
+
+def board_tweak(llm, cfg, brand, posts, d, sid, comment):
+    st, sl, res = _jsonr(d / "state.json"), _jsonr(d / "storylines.json"), _jsonr(d / "research.json")
+    i = next(k for k, x in enumerate(sl["stories"]) if x["id"] == sid)
+    log("1/1 changing the storyline")
+    new = ideate.revise_storyline(llm, brand, sl["stories"][i], comment, st["idea"], progress=_prog("storyline"))
+    log("")
+    new = score.score([new], res["items"], posts, brand, cfg["weights"])[0]
+    sl["history"].append(dict(sl["stories"][i], replaced_by_comment=comment))
+    new.update(id=sid, made=sl["stories"][i].get("made"), tweaked=comment)
+    sl["stories"][i] = new
+    _jsonw(d / "storylines.json", sl)
+    log(f"RUN_DIR={d}")
+
+
+def produce(llm, cfg, brand, posts, d, sid, outputs, prof, out):
+    """Make the video, posts and carousel for one storyline. Writes a run folder next to the board and records it on the board."""
+    st, sl, res = _jsonr(d / "state.json"), _jsonr(d / "storylines.json"), _jsonr(d / "research.json")
+    story = next(x for x in sl["stories"] if x["id"] == sid)
+    opts = dict(st.get("options") or {}, **(cfg.get("make_opts") or {}))
+    idea, attach = st["idea"], st.get("attach") or []
+    kn, kn_text = knowledge_for(story_query(idea, story), attach)
+    house = SRC.style_block(brand)
+    ev = evidence_for(idea, brand, posts, res, story) + "\n" + kn_text
+    pool = TG.build_pool(res, idea, brand, story["hook"] + " " + story["point"])
+    li_words = compose.POST_LENGTHS.get(opts.get("post_length", "standard"))
+    n_slides = int(opts.get("slides", 7))
+    plats = ["linkedin", "reel"] + (["short"] if "video" in outputs else [])
+    vids, copies, car = {}, {}, None
+    step, total = 0, ("video" in outputs) + ("posts" in outputs) + ("carousel" in outputs)
+    if "video" in outputs:
+        step += 1
+        log(f"{step}/{total} video storyboard")
+        vids = build_all_video(llm, cfg, brand, story, plats, ev, kn, house)
+        log("")
+    if "carousel" in outputs:
+        step += 1
+        log(f"{step}/{total} carousel")
+        car = build_carousel(llm, story, brand, posts, ev, cfg["repair_rounds"], n_slides, kn, house)
+        log("")
+    if "posts" in outputs or "carousel" in outputs:
+        step += 1
+        log(f"{step}/{total} posts")
+        for p in (plats if "posts" in outputs else ["linkedin"]):
+            aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
+            script = vids[aspect]["script"] if aspect in vids else None
+            c_, iss = build_copy(llm, ctype, story, script, brand, posts, ev, cfg["repair_rounds"], pool, res.get("searches"), kn, house,
+                                 li_words if ctype == "linkedin" else None, carousel=bool(car) and ctype == "linkedin")
+            copies[p] = {"type": ctype, "aspect": aspect if aspect in vids else None, "copy": c_, "issues": iss}
+            log("")
+    pkg = {"idea": idea, "angle": story, "storyline": story, "board": d.name, "attach": attach, "videos": vids, "copy": copies, "carousel": car,
+           "outputs": outputs, "options": opts, "tag_pool": pool, "research": res, "model": prof["model"], "profile": prof["id"],
+           "generated_at": datetime.now().isoformat(timespec="seconds")}
+    rd = Path(out) / f"{re.sub(r'-board$', '', d.name)}-s{sid}"
+    if rd.exists():
+        rd = next_version_dir(rd)
+    write_package(rd, pkg)
+    _jsonw(rd / "research.json", res)
+    _jsonw(rd / "state.json", {"idea": idea, "board": d.name, "storyline": sid})
+    sl = _jsonr(d / "storylines.json")
+    for x in sl["stories"]:
+        if x["id"] == sid:
+            x["made"] = rd.name
+    _jsonw(d / "storylines.json", sl)
+    e = count_errors(pkg)
+    log(f"RUN_DIR={rd}  ({e} unresolved errors)")
+    return rd, e
 
 
 def lower_priority():
@@ -272,14 +424,23 @@ def main(argv=None):
     ap.add_argument("--keep-loaded", action="store_true", help="leave the model in memory after the run")
     ap.add_argument("--render", action="store_true", help="after writing files, render the video with render.py (model is unloaded first)")
     ap.add_argument("--draft", action="store_true", help="with --render: cheapest clips, to check the look")
-    ap.add_argument("--stage", choices=["angles", "script", "copy"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
+    ap.add_argument("--stage", choices=["angles", "script", "copy", "storylines"], help="step by step: angles (research + angle list), script (storyboard for one angle), copy (post text)")
     ap.add_argument("--edit", help="a finished run folder to change with --comment")
     ap.add_argument("--comment", help="what to change, in plain words")
     ap.add_argument("--trend", help="a live trend to connect the idea to (from the dashboard's Live today list)")
     ap.add_argument("--style", choices=["auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story"], help="video format; auto picks the best fit")
     ap.add_argument("--length", choices=["micro", "short", "standard", "long", "xl"], help="video length: micro 15 s, short 30 s, standard 45-60 s, long 70-90 s, xl about 2 min")
     ap.add_argument("--platform", help="with --edit and --scope posts: only this platform (linkedin, reel, short)")
-    ap.add_argument("--scope", default="both", choices=["video", "posts", "both"])
+    ap.add_argument("--scope", default="both", choices=["video", "posts", "carousel", "both"])
+    ap.add_argument("--attach", default="", help="ids of files or links added for this idea (comma separated), see the dashboard")
+    ap.add_argument("--board", help="a storyline board folder (made by --stage storylines)")
+    ap.add_argument("--more", action="store_true", help="with --board: add three more storylines")
+    ap.add_argument("--tweak", type=int, help="with --board and --comment: change storyline number N")
+    ap.add_argument("--pick", type=int, help="with --board: make the video, posts and carousel for storyline number N")
+    ap.add_argument("--outputs", default="video,posts,carousel", help="with --pick: any of video, posts, carousel")
+    ap.add_argument("--slides", type=int, choices=range(5, 11), metavar="5-10", help="carousel slides (default 7)")
+    ap.add_argument("--learn-style", action="store_true", help="read the company documents in the brain and save how the company writes")
+    ap.add_argument("--post-length", choices=list(compose.POST_LENGTHS), help="LinkedIn post length")
     ap.add_argument("--resume", help="a run folder created by --stage angles")
     ap.add_argument("--angle", type=int, default=1, help="with --stage script: which angle number to use")
     ap.add_argument("--bench", action="store_true", help="measure this computer's real speed with the chosen model and exit")
@@ -296,6 +457,12 @@ def main(argv=None):
         cfg["video_style"] = a.style
     if a.trend:
         cfg["ride_trend"] = a.trend[:200]
+    mo = {}
+    if a.slides:
+        mo["slides"] = a.slides
+    if a.post_length:
+        mo["post_length"] = a.post_length
+    cfg["make_opts"] = mo
     if a.setup and not a.cli and not a.profile and not a.model:
         import dashboard
         return dashboard.main([])
@@ -310,7 +477,7 @@ def main(argv=None):
         rd = Path(a.resume)
         state = json.loads((rd / "state.json").read_text("utf-8"))
         idea = state["idea"]
-    elif not a.setup and not a.bench and not a.edit:
+    elif not a.setup and not a.bench and not a.edit and not a.board and not a.learn_style:
         idea = (Path(a.idea_file).read_text("utf-8") if a.idea_file else a.idea or sys.stdin.read()).strip()
         if not idea:
             ap.error("give an idea")
@@ -325,6 +492,30 @@ def main(argv=None):
         if a.edit:
             _, bad = edit_run(llm, cfg, brand, posts, Path(a.edit), a.comment or "", a.scope, a.platform)
             return 2 if bad else 0
+        if a.learn_style:
+            log("1/1 reading the company documents")
+            r = SRC.learn_style(llm, brand, posts, progress=_prog("house style"))
+            log("")
+            log(f"learned from {len(r['docs'])} documents")
+            return 0
+        if a.board:
+            bd = Path(a.board)
+            if a.more:
+                board_more(llm, cfg, brand, posts, bd)
+            elif a.tweak:
+                board_tweak(llm, cfg, brand, posts, bd, a.tweak, a.comment or "")
+            elif a.pick:
+                outs = [o for o in a.outputs.split(",") if o in ("video", "posts", "carousel")] or ["posts"]
+                _, bad = produce(llm, cfg, brand, posts, bd, a.pick, outs, prof, a.out)
+                log(f"done in {time.time() - t0:.0f}s")
+                return 2 if bad else 0
+            log(f"done in {time.time() - t0:.0f}s")
+            return 0
+        if a.stage == "storylines":
+            opts = dict(mo, length=cfg.get("video_length"), style=cfg.get("video_style", "auto"))
+            board_create(llm, cfg, brand, posts, idea, [x for x in a.attach.split(",") if x], a.out, a.offline, stamp, opts)
+            log(f"done in {time.time() - t0:.0f}s")
+            return 0
         if a.setup:
             log("Ready. Run:  python content_engine.py \"your idea\"")
             return 0

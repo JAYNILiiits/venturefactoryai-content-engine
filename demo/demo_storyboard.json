@@ -9,7 +9,17 @@
     "evidence": "Brand position: AI takes the repetitive parts, people review and decide.",
     "scores": {
       "demo": 1
-    }
+    },
+    "title": "The first task to hand off",
+    "style": "story",
+    "arc": [
+      "Monday morning, a report that takes two hours of copying",
+      "The work is predictable but eats the hours",
+      "An agent does the copying and flags what moved",
+      "People keep the reading and the decisions",
+      "Pick a first task that is regular, checkable and cheap to get wrong",
+      "List what your team repeats every week"
+    ]
   },
   "script": {
     "title": "Hand off the repeated, keep the judgment",
@@ -143,5 +153,72 @@
         "ai agents"
       ]
     }
+  },
+  "carousel": {
+    "title": "The first task to hand off",
+    "slides": [
+      {
+        "kind": "cover",
+        "label": "AI agents, in practice",
+        "headline": "The first task your team should hand off",
+        "body": "And the parts that stay with people. Seven slides, two minutes.",
+        "points": []
+      },
+      {
+        "kind": "scene",
+        "label": "The scene",
+        "headline": "Monday morning. The weekly report is due at ten.",
+        "body": "Priya, an operations lead, copies numbers from three systems into one sheet. She has done it every Monday for two years. Most weeks, nobody reads the first page.",
+        "points": []
+      },
+      {
+        "kind": "problem",
+        "label": "The problem",
+        "headline": "The work is predictable. The hours are not.",
+        "body": "",
+        "points": [
+          "Same steps every week, in the same order",
+          "Small copy errors surface in Thursday's meeting",
+          "What changed and why gets ten rushed minutes"
+        ]
+      },
+      {
+        "kind": "how",
+        "label": "What the agent does",
+        "headline": "It does the copying. Priya does the reading.",
+        "body": "An AI agent pulls the numbers, fills the sheet and flags anything that moved more than usual. Think of a careful new joiner who never skips a step and asks before guessing.",
+        "points": []
+      },
+      {
+        "kind": "compare",
+        "label": "Before and after",
+        "headline": "Same report, a different Monday",
+        "body": "",
+        "points": [
+          "Before: two hours of copying, ten minutes of thinking",
+          "After: a short check, then the morning on what changed"
+        ]
+      },
+      {
+        "kind": "steps",
+        "label": "How to pick yours",
+        "headline": "A good first task passes these tests",
+        "body": "",
+        "points": [
+          "It happens every week, the same way",
+          "You can check the result in minutes",
+          "A mistake is easy to spot and cheap to fix"
+        ]
+      },
+      {
+        "kind": "cta",
+        "label": "Start here",
+        "headline": "List what your team repeats every week",
+        "body": "Pick the one that passes all the tests. That is your first agent, and your people keep the decisions.",
+        "points": [
+          "Start with one hour: venturefactory.ai"
+        ]
+      }
+    ]
   }
 }

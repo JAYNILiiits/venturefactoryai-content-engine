@@ -24,6 +24,10 @@ def build_package(aspects=("9:16", "16:9")):
     for p, (asp, ctype) in plat.items():
         c = demo["copy"][ctype]
         copies[p] = {"type": ctype, "aspect": asp, "copy": c, "issues": lint.copy_issues(ctype, c, brand, evidence)}
-    return {"idea": demo["idea"], "angle": demo["angle"], "videos": videos, "copy": copies,
+    car = demo.get("carousel")
+    if car:
+        car = dict(car, n=len(car["slides"]), issues=lint.carousel_issues(car, brand, evidence, len(car["slides"])))
+    return {"idea": demo["idea"], "angle": demo["angle"], "storyline": demo["angle"], "videos": videos, "copy": copies, "carousel": car,
+            "outputs": ["video", "posts", "carousel"],
             "research": {"status": {"demo": "hand-written example, no research run"}, "items": []},
             "model": "none (demo)", "profile": "demo", "generated_at": "demo"}

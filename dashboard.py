@@ -3,7 +3,9 @@ read the results and remove models. Nothing downloads until you press Download. 
   python dashboard.py            opens http://127.0.0.1:8765
   python dashboard.py --port 9000 --no-browser"""
 import argparse
+import base64
 import json
+import re
 import os
 import secrets
 import socket
@@ -21,6 +23,7 @@ from pathlib import Path
 
 import profiles as P
 from cengine import brand as B, compose, lint, tools
+from cengine import sources as SRC
 from cengine import demo as DEMO
 from cengine.llm import LLMError, Ollama
 
@@ -75,7 +78,7 @@ def state():
 
 SUGGEST_SCHEMA = {"title": "suggestions", "type": "object", "required": ["suggestions"], "properties": {"suggestions": {
     "type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "object", "required": ["label", "change", "target"], "properties": {
-        "label": {"type": "string"}, "change": {"type": "string"}, "target": {"type": "string", "enum": ["video", "linkedin", "reel", "short"]}}}}}}
+        "label": {"type": "string"}, "change": {"type": "string"}, "target": {"type": "string", "enum": ["video", "carousel", "linkedin", "reel", "short"]}}}}}}
 
 
 def current_model():
@@ -107,10 +110,18 @@ def rule_suggestions(pkg):
     base = [{"label": "Sharper first 2 seconds", "change": "Rewrite the first scene so the first spoken line names a specific, familiar moment and the title is 3 or 4 words.", "target": "video"},
             {"label": "Warmer, more human voice", "change": "Make the voiceover sound like one person talking to a colleague: shorter sentences, contractions, no slogans.", "target": "video"},
             {"label": "Stronger LinkedIn opening", "change": "Rewrite the first line of the LinkedIn post as one concrete observation from a real workday.", "target": "linkedin"}]
+    car = pkg.get("carousel")
+    if car and car.get("slides"):
+        sl = car["slides"]
+        if len(sl[0]["headline"].split()) > 8:
+            out.append({"label": "Shorter cover line", "change": "Cut the cover headline to 6 or 7 words that name one specific moment or contrast.", "target": "carousel"})
+        if not any(x["kind"] == "scene" for x in sl):
+            out.append({"label": "Open with a real moment", "change": "Make slide 2 a scene: one named role, a time of day and the decision they face.", "target": "carousel"})
+        base.insert(0, {"label": "One idea per slide", "change": "Where a slide carries two ideas, split or cut so each slide makes one point and leads into the next.", "target": "carousel"})
     for b in base:
         if len(out) >= 4:
             break
-        if b["target"] == "video" or b["target"] in (pkg.get("copy") or {}):
+        if (b["target"] == "video" and pkg.get("videos")) or b["target"] in (pkg.get("copy") or {}) or (b["target"] == "carousel" and car):
             out.append(b)
     li = (pkg.get("copy") or {}).get("linkedin")
     if li and len(li["copy"].get("post", "").split()) > 170:
@@ -127,15 +138,18 @@ def suggest(name):
     m = current_model()
     if m:
         try:
-            v = next(iter(pkg["videos"].values()))["script"]
+            v = next(iter(pkg["videos"].values()))["script"] if pkg.get("videos") else None
             li = (pkg.get("copy") or {}).get("linkedin", {}).get("copy", {})
+            cs = [{k: x[k] for k in ("kind", "headline", "body", "points")} for x in (pkg.get("carousel") or {}).get("slides", [])]
             o = Ollama(m, cfg()["llm"]["url"], 0.5, 4096, timeout=120)
             brand, _ = B.load()
             r = o.json(compose._sys(brand), "You are a senior social video editor reviewing a draft before it goes out. Give 3 or 4 specific, "
                        "high-impact improvements, each one short enough to act on. Focus on: hook strength in the first 2 seconds, clarity of the "
                        "single idea, concrete detail, a human tone, and a clear ending. label: 2 to 5 words. change: one sentence instruction "
-                       "to the writer. target: which part to change.\n\nVIDEO SCRIPT:\n" + json.dumps(v, ensure_ascii=False)
-                       + "\n\nLINKEDIN POST:\n" + json.dumps(li, ensure_ascii=False), SUGGEST_SCHEMA, max_tokens=500)
+                       "to the writer. target: which part to change.\n\n" + ("VIDEO SCRIPT:\n" + json.dumps(v, ensure_ascii=False) + "\n\n" if v else "")
+                       + ("CAROUSEL SLIDES:\n" + json.dumps(cs, ensure_ascii=False) + "\n\n" if cs else "")
+                       + "LINKEDIN POST:\n" + json.dumps(li, ensure_ascii=False), SUGGEST_SCHEMA, max_tokens=500)
+            r["suggestions"] = [x for x in r["suggestions"] if (x["target"] != "video" or v) and (x["target"] != "carousel" or cs)]
             sug = r["suggestions"] + [s for s in sug if s["label"] not in {x["label"] for x in r["suggestions"]}][:1]
         except Exception:  # noqa: BLE001
             pass
@@ -217,6 +231,10 @@ def make_bundle(name):
         for f in sorted(d.glob("video-*.mp4")) + sorted(d.glob("video-*.jpg")):
             z.write(f, f.name)
         z.writestr("posts.txt", posts_text(pkg))
+        if (d / "carousel.pdf").exists():
+            z.write(d / "carousel.pdf", "carousel-linkedin.pdf")
+            for f in sorted((d / "carousel").glob("slide-*.png")):
+                z.write(f, "carousel-instagram/" + f.name)
         for f in ("package.md", "video_jobs.jsonl"):
             if (d / f).exists():
                 z.write(d / f, f)
@@ -378,15 +396,78 @@ def need_model():
     return None if p["model"] in o.installed() else p
 
 
+LENS = ("micro", "short", "standard", "long", "xl")
+STYLES_OK = ("auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story")
+
+
+def _opts_flags(body):
+    f = []
+    if body.get("length") in LENS:
+        f += ["--length", body["length"]]
+    if body.get("style") in STYLES_OK:
+        f += ["--style", body["style"]]
+    if str(body.get("slides", "")).isdigit() and 5 <= int(body["slides"]) <= 10:
+        f += ["--slides", str(int(body["slides"]))]
+    if body.get("post_length") in ("short", "standard", "long"):
+        f += ["--post-length", body["post_length"]]
+    if body.get("eco"):
+        f.append("--eco")
+    return f
+
+
+def _fail(j, rc):
+    return j.update(status="error", text=friendly(next((l[6:] for l in reversed(j["log"]) if l.startswith("ERROR:")), j["log"][-1] if j["log"] else f"exit {rc}")))
+
+
 def do_make(jid, body):
-    """Simple mode: idea -> research -> best angle -> storyboard -> posts -> finished motion video(s)."""
+    """Every long job of the Create flow: storylines, more storylines, a changed storyline, making one storyline (video, posts, carousel),
+    edits by comment, re-renders and the demo. Runs content_engine.py, then motion.py and carousel.py."""
     import re
     j = JOBS[jid]
     apply_keys()
     j["videos"] = []
     j["step"] = "Starting"
     ce = str(HERE / "content_engine.py")
-    if body.get("rerender"):
+    kind = body.get("kind")
+    want_video, want_car = body.get("output") != "posts", False
+
+    def stepper(line):
+        m = re.match(r"^(\d)/(\d) (.+)$", line)
+        if m:
+            n, t = int(m.group(1)), int(m.group(2))
+            j["step"] = STEP_NAMES.get(m.group(3).strip(), m.group(3).strip().capitalize())
+            j["pct"] = min(58, int(58 * (n - 0.5) / t))
+    if kind in ("storylines", "more", "tweak", "learn"):
+        if kind == "storylines":
+            cmd = [sys.executable, ce, body["idea"], "--stage", "storylines"] + _opts_flags(body)
+            if body.get("attach"):
+                cmd += ["--attach", ",".join(body["attach"])]
+            if str(body.get("trend", "")).strip():
+                cmd += ["--trend", str(body["trend"])[:200]]
+            if body.get("offline"):
+                cmd.append("--offline")
+        elif kind == "more":
+            cmd = [sys.executable, ce, "--board", str(OUT / body["board"]), "--more"]
+        elif kind == "tweak":
+            cmd = [sys.executable, ce, "--board", str(OUT / body["board"]), "--tweak", str(int(body["id"])), "--comment", body["comment"]]
+        else:
+            cmd = [sys.executable, ce, "--learn-style"]
+        rc = _stream(j, cmd, stepper)
+        if rc is None:
+            return
+        if rc != 0 or (kind != "learn" and not j["dir"]):
+            return _fail(j, rc)
+        return j.update(status="done", text="finished", pct=100, step="Done")
+    if kind == "pick":
+        outs = [o for o in (body.get("outputs") or []) if o in ("video", "posts", "carousel")] or ["posts"]
+        cmd = [sys.executable, ce, "--board", str(OUT / body["board"]), "--pick", str(int(body["id"])), "--outputs", ",".join(outs)] + _opts_flags(body)
+        rc = _stream(j, cmd, stepper)
+        if rc is None:
+            return
+        if rc not in (0, 2) or not j["dir"]:
+            return _fail(j, rc)
+        want_video, want_car = "video" in outs, "carousel" in outs
+    elif body.get("rerender"):
         j.update(dir=Path(body["rerender"]).name, pct=60, step="Using the saved storyboard")
     elif body.get("edit_of"):
         cmd = [sys.executable, ce, "--edit", str(OUT / Path(body["edit_of"]).name), "--comment", body["comment"], "--scope", body.get("scope", "both")]
@@ -394,32 +475,30 @@ def do_make(jid, body):
             cmd += ["--platform", body["platform"]]
         if body.get("eco"):
             cmd.append("--eco")
-        en = {1: "Rewriting the storyboard", 2: "Rewriting the posts"}
+        en = {1: "Rewriting from your note", 2: "Rewriting the posts"}
 
         def on_e(line):
-            m = re.match(r"^(\d)/2", line)
+            m = re.match(r"^(\d)/(\d)", line)
             if m:
-                j["step"], j["pct"] = en[int(m.group(1))], int(m.group(1)) * 25
+                j["step"], j["pct"] = en.get(int(m.group(1)), "Rewriting"), int(m.group(1)) * 25
         rc = _stream(j, cmd, on_e)
         if rc is None:
             return
         if rc not in (0, 2) or not j["dir"]:
-            return j.update(status="error", text=friendly(next((l[6:] for l in reversed(j["log"]) if l.startswith("ERROR:")), j["log"][-1] if j["log"] else f"exit {rc}")))
+            return _fail(j, rc)
+        sc = body.get("scope", "both")
+        want_video, want_car = sc in ("video", "both"), sc == "carousel"
     elif body.get("demo"):
         name = time.strftime("%Y%m%d-%H%M") + "-demo-video"
         write_package(OUT / name, DEMO.build_package())
         j.update(dir=name, pct=60, step="Using the built-in demo storyboard")
+        want_car = body.get("output") != "video"
     else:
-        cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", "1"]
-        if body.get("length") in ("micro", "short", "standard", "long", "xl"):
-            cmd += ["--length", body["length"]]
+        cmd = [sys.executable, ce, body["idea"], "--platforms", ",".join(body["platforms"]), "--top", "1"] + _opts_flags(body)
         if str(body.get("trend", "")).strip():
             cmd += ["--trend", str(body["trend"])[:200]]
-        if body.get("style") in ("auto", "myth", "before_after", "mistakes", "pov", "hot_take", "how_to", "story"):
-            cmd += ["--style", body["style"]]
-        for flag in ("eco", "offline"):
-            if body.get(flag):
-                cmd.append("--" + flag)
+        if body.get("offline"):
+            cmd.append("--offline")
         names = {1: "Reading the trends", 2: "Finding the best angle", 3: "Writing the storyboard", 4: "Writing the posts", 5: "Checking the brand rules"}
 
         def on(line):
@@ -431,19 +510,25 @@ def do_make(jid, body):
         if rc is None:
             return
         if rc not in (0, 2) or not j["dir"]:
-            return j.update(status="error", text=friendly(next((l[6:] for l in reversed(j["log"]) if l.startswith("ERROR:")), j["log"][-1] if j["log"] else f"exit {rc}")))
-    if body.get("output") == "posts":
-        return j.update(status="done", text="finished", pct=100, step="Done")
+            return _fail(j, rc)
     rd = OUT / j["dir"]
     try:
-        aspects = list(json.loads((rd / "package.json").read_text("utf-8"))["videos"])
-    except (OSError, ValueError, KeyError):
-        return j.update(status="error", text="The storyboard was not written.")
+        pkg = json.loads((rd / "package.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return j.update(status="error", text="The package was not written.")
+    if want_car and pkg.get("carousel"):
+        j["step"], j["pct"] = "Designing the carousel", max(j.get("pct", 0), 60)
+        rc = _stream(j, [sys.executable, str(HERE / "carousel.py"), str(rd), "--size", body.get("slide_size") if body.get("slide_size") in ("4:5", "1:1") else "4:5"])
+        if rc != 0:
+            return j.update(status="error", text=next((l for l in reversed(j["log"]) if "Pillow" in l or "Error" in l), "Could not draw the carousel."))
+    aspects = list(pkg.get("videos") or {})
+    if not want_video or not aspects:
+        return j.update(status="done", text="finished", pct=100, step="Done")
     fm = [f for f in (body.get("formats") or []) if f in ("9:16", "16:9", "1:1", "4:5")]
     aspects = fm or sorted(aspects, key=lambda a: a != "9:16")
     for k, asp in enumerate(aspects):
-        base = 60 + 40 * k // len(aspects)
-        span = 40 // len(aspects)
+        base = 62 + 38 * k // len(aspects)
+        span = 38 // len(aspects)
         j["step"] = f"Making the {asp} video ({k + 1} of {len(aspects)})"
         cmd = [sys.executable, str(HERE / "motion.py"), str(rd), "--aspect", asp, "--size", asp, "--quality", body.get("quality") if body.get("quality") in ("draft", "hd", "full") else ("draft" if body.get("draft") else "full")]
 
@@ -457,6 +542,42 @@ def do_make(jid, body):
             return j.update(status="error", text=next((l for l in reversed(j["log"]) if "ffmpeg" in l or "Pillow" in l), "Could not make the video."))
         j["videos"].append({"aspect": asp, "file": out.name})
     j.update(status="done", text="finished", pct=100, step="Done")
+
+
+STEP_NAMES = {"research": "Reading trends, searches and your files", "storylines": "Writing three storylines", "three more storylines": "Writing three more storylines",
+              "changing the storyline": "Changing the storyline", "video storyboard": "Writing the video storyboard", "carousel": "Writing the carousel",
+              "posts": "Writing the posts", "reading the company documents": "Learning the house style"}
+
+
+def board(name):
+    d = OUT / Path(name).name
+    st = json.loads((d / "state.json").read_text("utf-8"))
+    sl = json.loads((d / "storylines.json").read_text("utf-8"))
+    res = json.loads((d / "research.json").read_text("utf-8"))
+    by_id = {t["id"]: t for t in res.get("items", [])}
+    for x in sl["stories"]:
+        x["trends"] = [by_id[r]["title"] for r in x.get("trend_refs", []) if r in by_id]
+        if x.get("made") and not (OUT / x["made"] / "package.json").exists():
+            x["made"] = None
+        if x.get("made"):
+            stem = x["made"]
+            x["versions"] = sorted((p.name for p in OUT.glob(stem + "*") if (p / "package.json").exists() and (p.name == stem or re.fullmatch(re.escape(stem) + r"-v\d+", p.name))),
+                                   key=lambda n: int(n.rsplit("-v", 1)[1]) if re.search(r"-v\d+$", n) else 1)
+    return {"name": d.name, "idea": st["idea"], "attach_titles": st.get("attach_titles", []), "trend": st.get("trend", ""), "options": st.get("options", {}),
+            "stories": sl["stories"], "searches": res.get("searches", {}), "live": res.get("live", [])[:8], "status": res.get("status", {}),
+            "items": [{"source": t["source"], "title": t["title"], "url": t.get("url", "")} for t in res.get("items", [])[:8]]}
+
+
+def boards():
+    if not OUT.is_dir():
+        return []
+    out = []
+    for d in sorted(OUT.glob("*-board"), key=lambda p: p.name, reverse=True)[:20]:
+        try:
+            out.append({"name": d.name, "idea": json.loads((d / "state.json").read_text("utf-8"))["idea"][:90]})
+        except (OSError, ValueError, KeyError):
+            pass
+    return out
 
 
 BEATS = ("hook", "setup", "turn", "payoff", "cta")
@@ -524,9 +645,14 @@ class H(BaseHTTPRequestHandler):
         from urllib.parse import parse_qs, urlparse
         if parse_qs(urlparse(self.path).query).get("t", [""])[0] != TOKEN:
             return self._send(403, {"error": "bad token"})
-        parts = path.split("/")
-        f = OUT / Path(parts[2]).name / Path(parts[3]).name if len(parts) == 4 else None
-        if not f or f.suffix not in (".mp4", ".jpg") or not f.is_file():
+        parts = [x for x in path.split("/") if x]
+        f = None
+        if len(parts) == 3:
+            f = OUT / Path(parts[1]).name / Path(parts[2]).name
+        elif len(parts) == 4 and parts[2] == "carousel":
+            f = OUT / Path(parts[1]).name / "carousel" / Path(parts[3]).name
+        ctypes = {".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".pdf": "application/pdf"}
+        if not f or f.suffix not in ctypes or not f.is_file():
             return self._send(404, {"error": "not found"})
         size, start, end = f.stat().st_size, 0, f.stat().st_size - 1
         rng = self.headers.get("Range", "")
@@ -538,13 +664,14 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 start, end = 0, size - 1
         self.send_response(206 if rng else 200)
-        self.send_header("Content-Type", "video/mp4" if f.suffix == ".mp4" else "image/jpeg")
+        self.send_header("Content-Type", ctypes[f.suffix])
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         if rng:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         if self.path.find("dl=1") > 0:
-            self.send_header("Content-Disposition", f'attachment; filename="{f.name}"')
+            nm = f.name if f.suffix != ".pdf" else (re.sub(r"[^A-Za-z0-9 _-]", "", str(json.loads((f.parent / "package.json").read_text("utf-8")).get("carousel", {}).get("title", "")))[:60].strip() or "carousel") + ".pdf"
+            self.send_header("Content-Disposition", f'attachment; filename="{nm}"')
         self.end_headers()
         try:
             with open(f, "rb") as fh:
@@ -601,6 +728,18 @@ class H(BaseHTTPRequestHandler):
         if path.startswith("/api/job/"):
             j = JOBS.get(path.rsplit("/", 1)[1])
             return self._send(200, {**j, "log": j["log"][-60:]} if j else {"status": "missing"})
+        if path.startswith("/api/board/"):
+            try:
+                return self._send(200, board(path.rsplit("/", 1)[1]))
+            except (OSError, ValueError, KeyError) as e:
+                return self._send(404, {"error": "board not found: " + str(e)[:80]})
+        if path == "/api/boards":
+            return self._send(200, {"boards": boards()})
+        if path == "/api/sources":
+            from urllib.parse import parse_qs, urlparse
+            sc = parse_qs(urlparse(self.path).query).get("scope", ["brain"])[0]
+            sc = "attach" if sc == "attach" else "brain"
+            return self._send(200, {"docs": SRC.Store(sc).list(), "style": SRC.load_style() if sc == "brain" else None})
         if path.startswith("/api/angles/"):
             n = Path(path.rsplit("/", 1)[1]).name
             f = OUT / n / "angles.json"
@@ -625,6 +764,8 @@ class H(BaseHTTPRequestHandler):
             md = (d / "package.md").read_text("utf-8") if (d / "package.md").exists() else ""
             br, _ = B.load()
             return self._send(200, {"name": name, "dir": str(d), "package": pkg, "markdown": md, "files": sorted(f.name for f in d.glob("video-*.mp4")),
+                                    "slides": sorted(f.name for f in (d / "carousel").glob("slide-*.png")) if (d / "carousel").is_dir() else [],
+                                    "pdf": (d / "carousel.pdf").exists(),
                                     "brand": {"music": br["visual"]["music"], "narrator": br["visual"]["narrator"], "wps": lint.WPS}})
         self._send(404, {"error": "not found"})
 
@@ -694,7 +835,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "run not found"})
             if not body.get("rerender") and not (3 <= len(comment) <= 1500):
                 return self._send(400, {"error": "Write what to change (a sentence is enough)."})
-            out_ = "video" if body.get("rerender") else ("posts" if body.get("scope") == "posts" else "both")
+            out_ = "video" if body.get("rerender") else ("posts" if body.get("scope") in ("posts", "carousel") else "both")
             if out_ != "posts":
                 ts = tools.status()
                 if not (ts["ffmpeg"] and ts["pillow"]):
@@ -708,7 +849,7 @@ class H(BaseHTTPRequestHandler):
                     return self._send(409, {"error": "a run is already going"})
                 jid = new_job("make")
             b = dict(body, output=out_, edit_of=None if body.get("rerender") else src.name, rerender=src.name if body.get("rerender") else None,
-                     comment=comment, platform=body.get("platform"), scope=body.get("scope", "both") if body.get("scope") in ("video", "posts", "both") else "both")
+                     comment=comment, platform=body.get("platform"), scope=body.get("scope", "both") if body.get("scope") in ("video", "posts", "carousel", "both") else "both")
             threading.Thread(target=do_make, args=(jid, b), daemon=True).start()
             return self._send(200, {"job": jid})
         if path == "/api/copy/save":
@@ -799,6 +940,101 @@ class H(BaseHTTPRequestHandler):
                 jid = new_job("make")
             threading.Thread(target=do_make, args=(jid, dict(body, idea=idea, platforms=list(PLATFORMS))), daemon=True).start()
             return self._send(200, {"job": jid})
+        if path in ("/api/storylines", "/api/board/more", "/api/board/tweak", "/api/board/pick", "/api/brain/learn"):
+            kind = {"/api/storylines": "storylines", "/api/board/more": "more", "/api/board/tweak": "tweak", "/api/board/pick": "pick", "/api/brain/learn": "learn"}[path]
+            b = dict(body, kind=kind)
+            if kind == "storylines":
+                b["idea"] = str(body.get("idea", "")).strip()
+                if not b["idea"] or len(b["idea"]) > 3000:
+                    return self._send(400, {"error": "Write your idea first (2 or 3 lines is plenty)."})
+                have = {d["id"] for d in SRC.Store("attach").list()}
+                b["attach"] = [x for x in (body.get("attach") or []) if x in have]
+            elif kind != "learn":
+                bn = Path(str(body.get("board", ""))).name
+                if not (OUT / bn / "storylines.json").exists():
+                    return self._send(404, {"error": "storylines not found"})
+                b["board"] = bn
+                if kind in ("tweak", "pick"):
+                    try:
+                        b["id"] = int(body.get("id"))
+                    except (TypeError, ValueError):
+                        return self._send(400, {"error": "which storyline?"})
+                if kind == "tweak":
+                    b["comment"] = str(body.get("comment", "")).strip()[:1200]
+                    if len(b["comment"]) < 3:
+                        return self._send(400, {"error": "Write what to change in this storyline."})
+                if kind == "pick":
+                    outs = [o for o in (body.get("outputs") or []) if o in ("video", "posts", "carousel")]
+                    if not outs:
+                        return self._send(400, {"error": "Choose at least one: video, posts or carousel."})
+                    b["outputs"] = outs
+                    ts = tools.status()
+                    if ("video" in outs and not (ts["ffmpeg"] and ts["pillow"])) or ("carousel" in outs and not ts["pillow"]):
+                        return self._send(200, {"need_tools": True})
+            else:
+                if not [d for d in SRC.Store("brain").list() if d["use"] != "off"]:
+                    return self._send(400, {"error": "Add at least one company document first."})
+            nm = need_model()
+            if nm:
+                return self._send(200, {"need_model": nm["model"], "gb": nm["est_gb"], "name": nm["name"], "no_ollama": bool(nm.get("no_ollama"))})
+            with LOCK:
+                if any(j["kind"] in ("run", "make") and j["status"] == "running" for j in JOBS.values()):
+                    return self._send(409, {"error": "Something is already being made. Wait for it to finish."})
+                jid = new_job("make")
+            threading.Thread(target=do_make, args=(jid, b), daemon=True).start()
+            return self._send(200, {"job": jid})
+        if path == "/api/sources/add":
+            sc = "attach" if body.get("scope") == "attach" else "brain"
+            try:
+                k = body.get("kind")
+                if k == "file":
+                    data = base64.b64decode(str(body.get("data", "")).split(",", 1)[-1])
+                    meta = SRC.add_file(sc, str(body.get("name", "file"))[:160], data)
+                elif k == "link":
+                    meta = SRC.add_link(sc, str(body.get("url", ""))[:2000])
+                elif k == "note":
+                    meta = SRC.add_note(sc, str(body.get("text", ""))[:60000], str(body.get("title", ""))[:120])
+                else:
+                    return self._send(400, {"error": "kind must be file, link or note"})
+            except SRC.SourceError as e:
+                return self._send(200, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001
+                return self._send(200, {"error": "Could not read it: " + str(e)[:160]})
+            return self._send(200, {"doc": meta})
+        if path in ("/api/sources/use", "/api/sources/remove"):
+            st = SRC.Store("attach" if body.get("scope") == "attach" else "brain")
+            try:
+                docs = st.set_use(str(body.get("id")), body.get("use")) if path.endswith("use") else st.remove(str(body.get("id")))
+            except SRC.SourceError as e:
+                return self._send(400, {"error": str(e)})
+            return self._send(200, {"docs": docs})
+        if path == "/api/carousel/save":
+            f = OUT / Path(str(body.get("run", ""))).name
+            if not (f / "package.json").exists():
+                return self._send(404, {"error": "run not found"})
+            pkg = json.loads((f / "package.json").read_text("utf-8"))
+            car = pkg.get("carousel")
+            sl = body.get("slides")
+            if not car or not isinstance(sl, list) or not 3 <= len(sl) <= 12:
+                return self._send(400, {"error": "bad slides"})
+            clean = []
+            for x in sl:
+                kd = x.get("kind") if x.get("kind") in compose.CAROUSEL_KINDS else "insight"
+                clean.append({"kind": kd, "label": str(x.get("label", ""))[:40], "headline": str(x.get("headline", ""))[:160], "body": str(x.get("body", ""))[:600],
+                              "points": [str(p)[:160] for p in (x.get("points") or []) if str(p).strip()][:4]})
+            brand, posts_ = B.load()
+            ev = "\n".join([pkg["idea"], json.dumps(brand["products"]), pkg["angle"].get("evidence", "")]
+                            + [t.get("title", "") + " " + t.get("text", "") for t in pkg.get("research", {}).get("items", [])])
+            car.update(slides=clean, title=str(body.get("title") or car.get("title", ""))[:120])
+            car["issues"] = lint.carousel_issues(car, brand, ev, len(clean))
+            pkg["edited"] = True
+            write_package(f, pkg)
+            try:
+                import carousel as CR
+                CR.render(f, body.get("slide_size") if body.get("slide_size") in ("4:5", "1:1") else "4:5")
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                return self._send(200, {"ok": True, "issues": car["issues"], "error": "Saved, but the slides could not be drawn: " + str(e)[:120]})
+            return self._send(200, {"ok": True, "issues": car["issues"]})
         if path == "/api/tools/install":
             with LOCK:
                 if any(j["kind"] == "tools" and j["status"] == "running" for j in JOBS.values()):

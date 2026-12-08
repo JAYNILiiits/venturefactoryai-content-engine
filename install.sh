@@ -21,5 +21,5 @@ chmod +x run.sh dashboard.sh uninstall.sh
 echo "Installed in $DEST"
 echo "Opening the dashboard in your browser. Choose a model there; nothing downloads until you press Download."
 echo "Later:  cd ~/venturefactoryai-content-engine && bash dashboard.sh"
-python3 -m pip install --quiet --user pillow numpy imageio-ffmpeg 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages pillow numpy imageio-ffmpeg
+python3 -m pip install --quiet --user pillow numpy imageio-ffmpeg pypdf 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages pillow numpy imageio-ffmpeg pypdf
 python3 dashboard.py

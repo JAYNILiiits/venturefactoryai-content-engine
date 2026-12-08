@@ -7,3 +7,6 @@ inputs/*.txt
 __pycache__/
 test_out.txt
 state/bin/
+state/knowledge/
+state/attach/
+state/preview.wav

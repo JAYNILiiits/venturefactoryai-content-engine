@@ -108,5 +108,26 @@
     "BusinessTransformation",
     "Productivity",
     "Startups"
-  ]
+  ],
+  "house_style": {
+    "source": "VentureFactory.AI internal field guides 'AI Beyond ChatGPT' (Vol 1-4) and AI Opportunity Catalogues, read 8 Dec 2026",
+    "rules": [
+      "Start from a scene: one named role, a time or place, and a real decision they face this week (for example a buyer deciding whether to buy now or wait). Then the problem in one sentence.",
+      "Say what the AI does in one plain sentence, then name the kind of technique in everyday words and add an everyday comparison ('think of it as...').",
+      "Explain why this approach fits and, where it matters, why a chatbot alone would not. AI is more than ChatGPT: forecasting, spotting anomalies, seeing, optimising and agents all count.",
+      "Show impact as a short chain of cause and effect (right action at the right time, then fewer surprises, then steadier supply), not as a promise.",
+      "Be honest about status: say when something is publicly reported and when it is an illustration. Never present illustrative numbers as facts.",
+      "End with one concrete moment of it working ('in practice') or one small first step the reader can take.",
+      "Calm, precise, British spelling, short paragraphs. Section labels are short uppercase words like THE SCENE, THE PROBLEM, WHY THIS, IN PRACTICE."
+    ],
+    "series": [
+      "AI Beyond ChatGPT",
+      "AI Opportunity Catalogue"
+    ]
+  },
+  "logo": {
+    "svg": "brand/logo.svg",
+    "png": "brand/logo.png",
+    "yellow": "#FFF64E"
+  }
 }

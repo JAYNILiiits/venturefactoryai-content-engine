@@ -159,28 +159,34 @@ def src_suggest(q, yt=False, hl="en", gl="IN"):
 
 
 def searches(queries, gl="IN"):
-    """Search phrases for the idea on Google and YouTube, most common first."""
-    out = {"google": [], "youtube": []}
-    seeds = []
+    """Search phrases for the idea, most common first: Google, YouTube, and Instagram-style searches (Google searches that mention
+    reels or Instagram, since Instagram has no open search feed)."""
+    out = {"google": [], "youtube": [], "instagram": []}
+    jobs = []
     for q in queries[:2]:
-        seeds += [q, "how to " + q, q + " for"]
+        for s in (q, "how to " + q, q + " for"):
+            jobs += [("google", s, False), ("youtube", s, True)]
+        jobs += [("instagram", q + " reels", False), ("instagram", q + " instagram", False)]
     from concurrent.futures import ThreadPoolExecutor
 
     def one(arg):
-        s, yt = arg
+        key, s, yt = arg
         try:
-            return yt, src_suggest(s, yt, gl=gl)
+            return key, src_suggest(s, yt, gl=gl)
         except Exception:  # noqa: BLE001
-            return yt, []
+            return key, []
     with ThreadPoolExecutor(8) as ex:
-        res = list(ex.map(one, [(s, yt) for yt in (False, True) for s in seeds]))
-    for yt, got in res:
-        key = "youtube" if yt else "google"
+        res = list(ex.map(one, jobs))
+    for key, got in res:
         for x in got:
+            if key == "instagram":
+                x = re.sub(r"\b(instagram|insta|reels?|ig)\b", "", x, flags=re.I)
+                x = re.sub(r"\s+", " ", x).strip()
+                if len(x.split()) < 2:
+                    continue
             if x.lower() not in {y.lower() for y in out[key]}:
                 out[key].append(x)
-    out = {k: v[:12] for k, v in out.items()}
-    return out
+    return {k: v[:12] for k, v in out.items()}
 
 
 def src_gtrends_multi(geos):
@@ -466,7 +472,8 @@ def run(idea, cfg, llm, audience="", offline=False, inputs_dir="inputs"):
     tag_items = [i for i in items if i["source"] == "tagpool"]
     items = [i for i in items if i["source"] != "tagpool"]
     live = live_now(items, idea_tokens)
-    srch = {"google": [], "youtube": []} if offline else searches(q["queries"], rc.get("geo", "IN"))
+    srch = {"google": [], "youtube": [], "instagram": []} if offline else searches(q["queries"], rc.get("geo", "IN"))
     status["google_search"] = f"{len(srch['google'])} phrases" if srch["google"] else "none"
     status["youtube_search"] = f"{len(srch['youtube'])} phrases" if srch["youtube"] else "none"
+    status["instagram_search"] = f"{len(srch['instagram'])} phrases (via Google)" if srch["instagram"] else "none"
     return {"searches": srch, "queries": q, "status": status, "items": rank(items, idea_tokens, rc.get("top", 12)), "tag_items": tag_items, "live": live}

@@ -454,6 +454,17 @@ class Painter:
         W, H = self.W, self.H
         return im.transform((W, H), self.Image.AFFINE, (1 / s, 0, W / 2 - W / (2 * s), 0, 1 / s, H / 2 - H / (2 * s)), resample=self.Image.BILINEAR)
 
+    def _logo(self):
+        """The company logo (brand/logo.png), sized for the intro card. None if missing."""
+        if not hasattr(self, "_lg"):
+            self._lg = None
+            p = Path(__file__).resolve().parent / "brand" / "logo.png"
+            if p.exists():
+                lg = self.Image.open(p).convert("RGBA")
+                h = int(self.u * (0.13 if self.vert else 0.15))
+                self._lg = lg.resize((int(lg.width * h / lg.height), h), self.Image.LANCZOS)
+        return self._lg
+
     def bookend(self, kind, t, dur, gT):
         """Branded intro sting and end card."""
         W, H, u = self.W, self.H, self.u
@@ -464,7 +475,13 @@ class Painter:
             e = ease(t / 0.9)
             self.glowline(ov, W * 0.12, W * 0.88, H * 0.53, e, 1.2)
             a = int(255 * clamp((t - 0.35) / 0.5) * clamp((dur - t) / 0.35))
-            d.text((W / 2, H * 0.47), "VENTUREFACTORY.AI", font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
+            logo = self._logo()
+            if logo is not None:
+                lg = logo.copy()
+                lg.putalpha(lg.getchannel("A").point(lambda v: v * a // 255))
+                im.paste(lg, (int(W / 2 - lg.width / 2), int(H * 0.53 - lg.height - self.u * 0.04)), lg)
+            else:
+                d.text((W / 2, H * 0.47), "VENTUREFACTORY.AI", font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
             d.text((W / 2, H * 0.58), self.tagline, font=self.f_sm, fill=(170, 182, 192, a), anchor="mm")
         else:
             e = eob(t / 0.8)
