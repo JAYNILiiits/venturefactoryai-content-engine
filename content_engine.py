@@ -18,6 +18,7 @@ import profiles as P
 from cengine import tags as TG
 from cengine import brand as B, compose, ideate, lint, research, score
 from cengine import sources as SRC
+from cengine import themes as TH
 from cengine.llm import LLMError, Ollama
 from cengine.textutil import slug
 
@@ -55,10 +56,15 @@ def build_video(llm, angle, brand, aspect, tag, evidence, rounds, also=None, len
     return script, jobs, issues
 
 
+def branded(base, opts):
+    """The writing brand for the theme chosen in the options (VentureFactory.AI when none)."""
+    return TH.brand_for(base, TH.get((opts or {}).get("theme")))
+
+
 def build_copy(llm, platform, angle, script, brand, posts, evidence, rounds, pool=None, searches=None, knowledge="", house="", li_words=None,
-               carousel=False, note=None):
+               carousel=False, note=None, opts=None):
     c = compose.write_copy(llm, platform, angle, script, brand, posts, progress=_prog(platform + " copy"), tag_pool=pool, searches=searches,
-                           knowledge=knowledge, house=house, li_words=li_words, carousel=carousel, note=note)
+                           knowledge=knowledge, house=house, li_words=li_words, carousel=carousel, note=note, opts=opts)
     for r in range(rounds + 1):
         issues = lint.copy_issues(platform, c, brand, evidence, li_words)
         errs = [i for i in issues if i[0] == "error"]
@@ -110,7 +116,9 @@ def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
     ev = evidence_for(pkg["idea"], brand, posts, res, pkg["angle"]) + "\n" + kn_text
     pool = pkg.get("tag_pool") or []
     opts = pkg.get("options") or {}
+    brand = branded(brand, dict(opts, theme=pkg.get("theme") or opts.get("theme")))
     li_words = compose.POST_LENGTHS.get(opts.get("post_length")) if opts.get("post_length") else None
+    applied = {}
     if scope in ("video", "both") and pkg["videos"]:
         asps = list(pkg["videos"])
         log("1/2 rewriting the storyboard from your comment")
@@ -129,10 +137,29 @@ def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
             pkg["videos"][asp] = {"title": script["title"], "script": script, "jobs": jb,
                                   "issues": lint.script_issues(script, brand, ev) + [i for j in jb for i in lint.prompt_issues(j)]}
     if scope == "carousel" and pkg.get("carousel"):
-        log("1/1 rewriting the carousel")
-        cur = {"title": pkg["carousel"]["title"], "slides": pkg["carousel"]["slides"]}
-        pkg["carousel"] = build_carousel(llm, pkg["angle"], brand, posts, ev, cfg["repair_rounds"], pkg["carousel"].get("n", 7), kn, house, note=comment, current=cur)
-        log("")
+        car = pkg["carousel"]
+        design = dict(car.get("design") or {})
+        theme_id = design.get("theme") or pkg.get("theme") or TH.DEFAULT
+        design.setdefault("theme", theme_id)
+        patch, text = compose.split_design(comment, design, [t["id"] for t in TH.all_themes()], llm)
+        if patch:
+            design.update(patch)
+            applied = patch
+            log("1/2 design: " + ", ".join(f"{k} {v}" for k, v in patch.items()))
+        if text or not patch:
+            log("2/2 rewriting the carousel words")
+            style = design.get("style") or TH.get(design.get("theme")).get("carousel_style", "statement")
+            cur = {"title": car["title"], "slides": [{k: v for k, v in x.items() if k != "image"} for x in car["slides"]]}
+            imgs = [x.get("image") for x in car["slides"]]
+            new = build_carousel(llm, pkg["angle"], brand, posts, ev, cfg["repair_rounds"], car.get("n", len(car["slides"])), kn, house,
+                                 note=text or comment, current=cur, style=style, opts=opts)
+            for x, im in zip(new["slides"], imgs):
+                if im:
+                    x["image"] = im
+            car = new
+            log("")
+        car["design"] = design
+        pkg["carousel"] = car
     if scope in ("posts", "both"):
         log("2/2 rewriting the posts")
         for p, cp in list(pkg["copy"].items()):
@@ -141,16 +168,19 @@ def edit_run(llm, cfg, brand, posts, src, comment, scope, platform=None):
             asp = cp.get("aspect")
             script_ = pkg["videos"][asp]["script"] if asp in pkg["videos"] else None
             c, iss = build_copy(llm, cp["type"], pkg["angle"], script_, brand, posts, ev, cfg["repair_rounds"], pool, res.get("searches"), kn, house,
-                                li_words if cp["type"] == "linkedin" else None, carousel=bool(pkg.get("carousel")) and cp["type"] == "linkedin", note=comment)
+                                li_words if cp["type"] == "linkedin" else None, carousel=bool(pkg.get("carousel")) and cp["type"] == "linkedin", note=comment,
+                                opts=opts)
             pkg["copy"][p] = {"type": cp["type"], "aspect": asp, "copy": c, "issues": iss}
             log("")
     dst = next_version_dir(src)
     hist = pkg.setdefault("edits", [])
-    hist.append({"from": src.name, "comment": comment, "scope": scope})
+    hist.append({"from": src.name, "comment": comment, "scope": scope, **({"design": applied} if applied else {})})
     write_package(dst, pkg)
     for f in ("research.json", "angles.json", "state.json"):
         if (src / f).exists():
             shutil.copy2(src / f, dst / f)
+    if (src / "carousel" / "assets").is_dir():
+        shutil.copytree(src / "carousel" / "assets", dst / "carousel" / "assets", dirs_exist_ok=True)
     log(f"RUN_DIR={dst}  ({count_errors(pkg)} unresolved errors)")
     return dst, count_errors(pkg)
 
@@ -161,15 +191,35 @@ def evidence_for(idea, brand, posts, res, ang=None):
     return ev + ("\n" + ang["evidence"] if ang else "")
 
 
-def build_carousel(llm, ang, brand, posts, ev, rounds, n=7, knowledge="", house="", note=None, current=None):
-    car = compose.write_carousel(llm, ang, brand, posts, n, progress=_prog("carousel"), knowledge=knowledge, house=house, note=note, current=current)
+def fix_kinds(car, n):
+    """Small models often get the slide kinds or count slightly wrong; fix what can be fixed without asking again."""
+    sl = [x for x in car.get("slides", []) if isinstance(x, dict)][:n + 1]
+    for x in sl:
+        x.setdefault("label", "")
+        x.setdefault("body", "")
+        x["points"] = [p for p in (x.get("points") or []) if str(p).strip()]
+        if x.get("kind") not in compose.CAROUSEL_KINDS:
+            x["kind"] = "insight"
+    if sl:
+        sl[0]["kind"] = "cover"
+        sl[-1]["kind"] = "cta"
+        for x in sl[1:-1]:
+            if x["kind"] in ("cover", "cta"):
+                x["kind"] = "insight"
+    car["slides"] = sl
+    return car
+
+
+def build_carousel(llm, ang, brand, posts, ev, rounds, n=7, knowledge="", house="", note=None, current=None, style="guide", opts=None):
+    car = fix_kinds(compose.write_carousel(llm, ang, brand, posts, n, progress=_prog("carousel"), knowledge=knowledge, house=house, note=note,
+                                           current=current, style=style, opts=opts), n)
     for r in range(rounds + 1):
-        issues = lint.carousel_issues(car, brand, ev, n)
+        issues = lint.carousel_issues(car, brand, ev, n, style)
         errs = [i for i in issues if i[0] == "error"]
         if not errs or r == rounds:
             break
         log(f"  repairing carousel ({len(errs)} errors, round {r + 1})")
-        car = repair(llm, brand, compose.carousel_schema(n), car, issues, compose._sys(brand, house))
+        car = fix_kinds(repair(llm, brand, compose.carousel_schema(n), car, issues, compose._sys(brand, house)), n)
     return {"title": car.get("title", ang.get("title", "")), "slides": car["slides"], "issues": issues, "n": n}
 
 
@@ -226,21 +276,22 @@ def knowledge_for(query, attach):
     return SRC.knowledge_block(pas), "\n".join(p["text"] for p in pas)
 
 
-def new_storylines(llm, cfg, brand, posts, idea, res, attach, avoid=None, n=3):
+def new_storylines(llm, cfg, brand, posts, idea, res, attach, avoid=None, n=3, opts=None):
     kn, _ = knowledge_for(idea, attach)
     st = ideate.storylines(idea, brand, posts, res["items"], llm, n=n, live=res.get("live"), ride=cfg.get("ride_trend"), searches=res.get("searches"),
-                           knowledge=kn, style=SRC.style_block(brand), avoid=avoid, progress=_prog("storylines"))
+                           knowledge=kn, style=SRC.style_block(brand), avoid=avoid, progress=_prog("storylines"), opts=opts)
     log("")
     return score.score(st, res["items"], posts, brand, cfg["weights"])
 
 
 def board_create(llm, cfg, brand, posts, idea, attach, out, offline, stamp, opts):
+    brand = branded(brand, opts)
     log("1/2 research")
     res = research.run(idea, cfg, llm, brand["audience"], offline, str(HERE / "inputs"))
     for k, v in res["status"].items():
         log(f"    {k}: {v}")
     log("2/2 storylines")
-    stories = new_storylines(llm, cfg, brand, posts, idea, res, attach)
+    stories = new_storylines(llm, cfg, brand, posts, idea, res, attach, opts=opts)
     for i, x in enumerate(stories, 1):
         x["id"] = i
     d = Path(out) / f"{stamp}-{slug(idea, 30)}-board"
@@ -255,8 +306,10 @@ def board_create(llm, cfg, brand, posts, idea, attach, out, offline, stamp, opts
 
 def board_more(llm, cfg, brand, posts, d):
     st, sl, res = _jsonr(d / "state.json"), _jsonr(d / "storylines.json"), _jsonr(d / "research.json")
+    opts = st.get("options") or {}
+    brand = branded(brand, opts)
     log("1/1 three more storylines")
-    more = new_storylines(llm, cfg, brand, posts, st["idea"], res, st.get("attach"), avoid=[x["hook"] for x in sl["stories"]])
+    more = new_storylines(llm, cfg, brand, posts, st["idea"], res, st.get("attach"), avoid=[x["hook"] for x in sl["stories"]], opts=opts)
     nid = max(x["id"] for x in sl["stories"]) + 1
     for i, x in enumerate(more):
         x["id"] = nid + i
@@ -268,6 +321,7 @@ def board_more(llm, cfg, brand, posts, d):
 def board_tweak(llm, cfg, brand, posts, d, sid, comment):
     st, sl, res = _jsonr(d / "state.json"), _jsonr(d / "storylines.json"), _jsonr(d / "research.json")
     i = next(k for k, x in enumerate(sl["stories"]) if x["id"] == sid)
+    brand = branded(brand, st.get("options"))
     log("1/1 changing the storyline")
     new = ideate.revise_storyline(llm, brand, sl["stories"][i], comment, st["idea"], progress=_prog("storyline"))
     log("")
@@ -284,6 +338,9 @@ def produce(llm, cfg, brand, posts, d, sid, outputs, prof, out):
     st, sl, res = _jsonr(d / "state.json"), _jsonr(d / "storylines.json"), _jsonr(d / "research.json")
     story = next(x for x in sl["stories"] if x["id"] == sid)
     opts = dict(st.get("options") or {}, **(cfg.get("make_opts") or {}))
+    theme = TH.get(opts.get("theme"))
+    brand = TH.brand_for(brand, theme)
+    cstyle = opts.get("carousel_style") if opts.get("carousel_style") in TH.STYLES else theme.get("carousel_style", "statement")
     idea, attach = st["idea"], st.get("attach") or []
     kn, kn_text = knowledge_for(story_query(idea, story), attach)
     house = SRC.style_block(brand)
@@ -302,7 +359,8 @@ def produce(llm, cfg, brand, posts, d, sid, outputs, prof, out):
     if "carousel" in outputs:
         step += 1
         log(f"{step}/{total} carousel")
-        car = build_carousel(llm, story, brand, posts, ev, cfg["repair_rounds"], n_slides, kn, house)
+        car = build_carousel(llm, story, brand, posts, ev, cfg["repair_rounds"], n_slides, kn, house, style=cstyle, opts=opts)
+        car["design"] = {"style": cstyle, "theme": theme["id"], "size": opts.get("slide_size") if opts.get("slide_size") in ("4:5", "1:1") else "4:5"}
         log("")
     if "posts" in outputs or "carousel" in outputs:
         step += 1
@@ -311,11 +369,11 @@ def produce(llm, cfg, brand, posts, d, sid, outputs, prof, out):
             aspect, ctype = cfg["platforms"][p]["aspect"], cfg["platforms"][p]["copy"]
             script = vids[aspect]["script"] if aspect in vids else None
             c_, iss = build_copy(llm, ctype, story, script, brand, posts, ev, cfg["repair_rounds"], pool, res.get("searches"), kn, house,
-                                 li_words if ctype == "linkedin" else None, carousel=bool(car) and ctype == "linkedin")
+                                 li_words if ctype == "linkedin" else None, carousel=bool(car) and ctype == "linkedin", opts=opts)
             copies[p] = {"type": ctype, "aspect": aspect if aspect in vids else None, "copy": c_, "issues": iss}
             log("")
     pkg = {"idea": idea, "angle": story, "storyline": story, "board": d.name, "attach": attach, "videos": vids, "copy": copies, "carousel": car,
-           "outputs": outputs, "options": opts, "tag_pool": pool, "research": res, "model": prof["model"], "profile": prof["id"],
+           "outputs": outputs, "options": opts, "theme": theme["id"], "tag_pool": pool, "research": res, "model": prof["model"], "profile": prof["id"],
            "generated_at": datetime.now().isoformat(timespec="seconds")}
     rd = Path(out) / f"{re.sub(r'-board$', '', d.name)}-s{sid}"
     if rd.exists():
@@ -441,6 +499,12 @@ def main(argv=None):
     ap.add_argument("--slides", type=int, choices=range(5, 11), metavar="5-10", help="carousel slides (default 7)")
     ap.add_argument("--learn-style", action="store_true", help="read the company documents in the brain and save how the company writes")
     ap.add_argument("--post-length", choices=list(compose.POST_LENGTHS), help="LinkedIn post length")
+    ap.add_argument("--theme", help="brand theme id (see brand/themes, or your own)")
+    ap.add_argument("--audience", choices=list(compose.AUDIENCES), help="who the piece is for")
+    ap.add_argument("--audience-text", help="who the piece is for, in your words")
+    ap.add_argument("--purpose", choices=list(compose.PURPOSES), help="what the piece is for")
+    ap.add_argument("--purpose-text", help="what the piece is for, in your words")
+    ap.add_argument("--carousel-style", choices=list(TH.STYLES), help="statement, showcase or guide (default: the theme's own)")
     ap.add_argument("--resume", help="a run folder created by --stage angles")
     ap.add_argument("--angle", type=int, default=1, help="with --stage script: which angle number to use")
     ap.add_argument("--bench", action="store_true", help="measure this computer's real speed with the chosen model and exit")
@@ -462,6 +526,10 @@ def main(argv=None):
         mo["slides"] = a.slides
     if a.post_length:
         mo["post_length"] = a.post_length
+    for k in ("theme", "audience", "audience_text", "purpose", "purpose_text", "carousel_style"):
+        v = getattr(a, k)
+        if v:
+            mo[k] = v[:300] if isinstance(v, str) else v
     cfg["make_opts"] = mo
     if a.setup and not a.cli and not a.profile and not a.model:
         import dashboard
@@ -525,6 +593,7 @@ def main(argv=None):
             log(f"    speed: {r['out_tps']} tokens/s writing, {r['prompt_tps']} tokens/s reading")
             log(f"    a full run (angles, storyboard, 3 posts) should take about {est / 60:.1f} minutes (estimate)")
             return 0
+        brand = branded(brand, mo)
         plats = [p for p in (a.platforms or ",".join(state.get("platforms", ["linkedin", "reel", "short"]))).split(",") if p in cfg["platforms"]]
         if a.resume:
             res = json.loads((rd / "research.json").read_text("utf-8"))

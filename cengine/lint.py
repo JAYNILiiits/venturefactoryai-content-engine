@@ -34,9 +34,29 @@ AI_WORDS = re.compile(r"\b(crucial|pivotal|foster(ing)?|streamlin\w*|realm|embar
 TRIPLE = re.compile(r"\b(\w+), (\w+),? and (\w+)\b")
 
 
+REFRAME = re.compile(r"\b(it'?s|this is|that'?s|is)\s+not\s+(simply|just|only|about)\b|\bisn'?t\s+(just|simply|only|about)\b", re.I)
+
+
+def _norm(x):
+    return re.sub(r"[^a-z0-9 ]", "", x.lower()).strip()
+
+
 def human_issues(text, where):
-    """Signs that text reads as machine-written. Errors for stock AI openers, warnings for softer tells."""
+    """Signs that text reads as machine-written. Errors for stock AI openers, repeats and choppy fragments; warnings for softer tells."""
     out, t = [], text or ""
+    sents_all = [x.strip() for x in re.split(r"(?<=[.?!])\s+", re.sub(r"\s+", " ", t)) if len(x.split()) > 3]
+    seen = set()
+    for x in sents_all:
+        n = _norm(x)
+        if n in seen:
+            out.append(("error", where, f"repeats a sentence: '{x[:50]}'"))
+            break
+        seen.add(n)
+    if len(REFRAME.findall(t)) > 1:
+        out.append(("error", where, "more than one 'not simply X, it is Y' reframe; keep one at most"))
+    lens = sorted(len(x.split()) for x in sents_all)
+    if len(lens) >= 6 and lens[len(lens) // 2] < 9:
+        out.append(("error", where, "choppy: most sentences are under 9 words; join them into fuller, connected sentences like the example posts"))
     for m in AI_PHRASES.finditer(t):
         out.append(("error", where, f"sounds machine-written: '{m.group(2).strip()}'"))
     for m in set(x.group(0).lower() for x in AI_WORDS.finditer(t)):
@@ -106,8 +126,10 @@ def copy_issues(platform, c, brand, evidence, li_words=None):
     return out
 
 
-def carousel_issues(car, brand, evidence, n=7):
-    out, sl = [], car.get("slides", [])
+def carousel_issues(car, brand, evidence, n=7, style="guide"):
+    out = []
+    sl = [dict({"kind": "insight", "label": "", "headline": "", "body": "", "points": []}, **{k: v for k, v in x.items() if v is not None})
+          for x in car.get("slides", [])]
     if not sl:
         return [("error", "carousel", "no slides")]
     if sl[0]["kind"] != "cover":
@@ -116,22 +138,26 @@ def carousel_issues(car, brand, evidence, n=7):
         out.append(("error", f"carousel.slide{len(sl)}", "the last slide must be kind cta"))
     if not n - 1 <= len(sl) <= n + 1:
         out.append(("error", "carousel", f"{len(sl)} slides; make {n}"))
+    lim = {"statement": (24, 16), "showcase": (9, 16), "guide": (11, 45)}.get(style, (11, 45))
     for i, s in enumerate(sl, 1):
         w = f"carousel.slide{i}"
-        if words(s["headline"]) > 11:
-            out.append(("error", w + ".headline", f"{words(s['headline'])} words; at most 10"))
-        if words(s["body"]) > 45:
-            out.append(("error", w + ".body", f"{words(s['body'])} words; at most 40"))
+        hl = s["headline"].replace("*", "")
+        if words(hl) > lim[0]:
+            out.append(("error", w + ".headline", f"{words(hl)} words; at most {lim[0] - 1}"))
+        if words(s["body"]) > lim[1]:
+            out.append(("error", w + ".body", f"{words(s['body'])} words; at most {lim[1] - 5}"))
+        if style == "statement" and s["headline"].count("*") % 2:
+            out.append(("error", w + ".headline", "unbalanced * marks; wrap the highlighted words as *like this*"))
         if words(s["label"]) > 4:
             out.append(("error", w + ".label", "label is 1 to 3 words"))
         for p in s.get("points", []):
             if words(p) > 14:
                 out.append(("error", w + ".points", f"point '{p[:30]}...' is over 12 words"))
-        if not s["body"].strip() and not s.get("points") and s["kind"] not in ("cover", "insight"):
+        if style == "guide" and not s["body"].strip() and not s.get("points") and s["kind"] not in ("cover", "insight"):
             out.append(("error", w, "slide has a headline only; add a body line or points"))
-        txt = " ".join([s["headline"], s["body"]] + s.get("points", []))
+        txt = " ".join([hl, s["body"]] + s.get("points", []))
         out += text_issues(txt, brand, w) + number_issues(txt, evidence, w)
-    out += human_issues(" ".join(s["body"] for s in sl), "carousel")
+    out += human_issues(" ".join((s["headline"].replace("*", "") if style == "statement" else s["body"]) for s in sl), "carousel")
     return out
 
 

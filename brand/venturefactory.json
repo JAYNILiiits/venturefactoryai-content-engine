@@ -18,7 +18,7 @@
   "voice": {
     "rules": [
       "Open with a situation the reader recognises, not a claim about AI.",
-      "Plain words, short sentences, no jargon. Write the way a calm colleague explains something.",
+      "Plain words in complete, connected sentences, the way a calm colleague explains something. No strings of short fragments, no slogans, no jargon.",
       "Hedge honestly: 'AI can help', 'it may', 'often'. Never promise results.",
       "One idea per post. End on one practical principle or a simple question.",
       "People review and decide; AI takes the repetitive parts. Keep people at the centre.",
@@ -33,7 +33,7 @@
       "style": "CamelCase, topic first, e.g. #BusinessTransformation #AI"
     },
     "linkedin_words": [
-      40,
+      50,
       170
     ]
   },

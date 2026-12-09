@@ -26,8 +26,9 @@ def build_package(aspects=("9:16", "16:9")):
         copies[p] = {"type": ctype, "aspect": asp, "copy": c, "issues": lint.copy_issues(ctype, c, brand, evidence)}
     car = demo.get("carousel")
     if car:
-        car = dict(car, n=len(car["slides"]), issues=lint.carousel_issues(car, brand, evidence, len(car["slides"])))
+        car = dict(car, n=len(car["slides"]), design={"style": "guide", "theme": "venturefactory-dark"},
+                   issues=lint.carousel_issues(car, brand, evidence, len(car["slides"]), "guide"))
     return {"idea": demo["idea"], "angle": demo["angle"], "storyline": demo["angle"], "videos": videos, "copy": copies, "carousel": car,
-            "outputs": ["video", "posts", "carousel"],
+            "outputs": ["video", "posts", "carousel"], "theme": "venturefactory",
             "research": {"status": {"demo": "hand-written example, no research run"}, "items": []},
             "model": "none (demo)", "profile": "demo", "generated_at": "demo"}

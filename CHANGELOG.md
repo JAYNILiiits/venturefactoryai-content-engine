@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+- Brands: 12 built-in brands for the collective (VentureFactory.AI light and dark, GETAI Foundation, TrainUs.ai, BeyondZ.ai, EmployAgents.ai, X247.ai, Themelios Technologies, Limner Consulting, Dealership Intelligence, InternalAuditors.ai, FullyAutomate.ai). Each sets the colours, pattern, logo or wordmark, carousel look, voice, audience, hashtags and real posts to learn from. Make your own on the Brands page, or copy one and change it.
+- For whom and goal: pick the audience (leaders, managers, employees, an industry, investors, community, clients, or write your own) and the goal (insight, explain, service, case story, announcement, event, hiring, or your own). Storylines, posts and carousels are written for them.
+- Writing that reads like a person: LinkedIn posts are two or three paragraphs of connected sentences, learned from real collective posts. The checker now rejects choppy fragments, repeated sentences and stacked "it's not X, it's Y" lines, and the writer rewrites until they pass.
+- Carousel looks: Statement (one sentence per slide with a highlighted phrase, like the GETAI carousels), Numbered (big outline numbers, title and tagline, like the collective showcase), and Field guide.
+- Carousel Design panel: look, brand, logo position or none, brand name at the top on or off, text size, alignment, text position, shape, progress dashes, page numbers and pattern. Changes redraw instantly, without rewriting the words.
+- "Ask for a change" now understands design requests ("no logo at the top", "logo at the bottom", "bigger text", "use the GETAI theme") and applies them, then rewrites the words only if you asked for that too.
+- Photos on slides: add a photo to any slide; it fills the slide behind the text.
+- The video takes the brand's accent colour, name, website and logo.
+
 ## 1.1.0
 - Storyline first: one idea gives three storylines (different format, opening scene and trend), each with its beats, why now and a carousel plan. Pick one, change one by comment, or ask for three more. Nothing is made until you pick.
 - Go back any time: every storyline you made stays on the board, and you can open it again or make a different one.

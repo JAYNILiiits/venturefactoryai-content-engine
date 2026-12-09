@@ -1,0 +1,46 @@
+{
+ "id": "venturefactory",
+ "name": "VentureFactory.AI",
+ "domain": "venturefactory.ai",
+ "tagline": "A collective of specialist AI companies",
+ "about": "VentureFactory.AI is a collective of ten independently led specialist AI companies connected through one shared foundation. Whatever a business needs from AI, the right specialists build it and one team owns the outcome. Entry point: AI60, a one-hour session that maps AI opportunities.",
+ "audience": "CEOs, founders and functional heads of mid-sized companies in India, the Gulf and the UK",
+ "phrases": [
+  "One face. Many builders.",
+  "One shared foundation",
+  "Start with one hour"
+ ],
+ "hashtags": [
+  "#AI",
+  "#AgenticAI",
+  "#BusinessTransformation",
+  "#AIAdoption",
+  "#DataFoundations"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling."
+ ],
+ "colors": {
+  "bg": "#EEF1F5",
+  "bg2": "#E2E7EE",
+  "ink": "#3C4650",
+  "body": "#56626D",
+  "mute": "#8A96A0",
+  "accent": "#FFF64E",
+  "accent2": "#58656F",
+  "card": "#FFFFFF",
+  "hi": "#3C4650",
+  "hibg": "#FFF64E"
+ },
+ "dark": false,
+ "motif": "network",
+ "logo": "brand/logo.png",
+ "samples": [
+  "Understanding how a business works often requires more than looking at its records because much of the context behind those records comes from years of experience, decisions and knowledge built up by the people working within it.\n\nAs AI agents take on more work within businesses, access to information alone won't be enough. They need to understand how things fit together and the reasoning behind them. A shared knowledge layer can bring these different sources of knowledge together, making them accessible to the people, agents and systems that need them.",
+  "Ever find yourself in a meeting asking, “Didn't we already discuss this?” and realising no one remembers why the team landed where it did?\n\nRead our latest article, to explore how AI could help teams capture the reasoning behind important decisions and make it easier to revisit later.",
+  "AI isn't limited to one discipline, one industry or one kind of problem. Its applications are wide ranging and the work involved often draws on different kinds of expertise, from AI technologies and solutions to a deeper understanding of particular sectors, domains and markets.\n\nWe bring together ten independently led organisations, each with its own area of focus and expertise. While they operate independently, they are connected through a shared foundation that allows this range of capabilities and perspectives to come together.\n\nTogether, these organisations make up the VentureFactory.AI collective."
+ ],
+ "carousel_style": "statement"
+}

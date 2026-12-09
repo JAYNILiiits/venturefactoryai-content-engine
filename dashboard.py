@@ -24,6 +24,7 @@ from pathlib import Path
 import profiles as P
 from cengine import brand as B, compose, lint, tools
 from cengine import sources as SRC
+from cengine import themes as TH
 from cengine import demo as DEMO
 from cengine.llm import LLMError, Ollama
 
@@ -410,6 +411,18 @@ def _opts_flags(body):
         f += ["--slides", str(int(body["slides"]))]
     if body.get("post_length") in ("short", "standard", "long"):
         f += ["--post-length", body["post_length"]]
+    if body.get("theme") and TH.get(str(body["theme"]), _depth=1):
+        f += ["--theme", TH.slug(str(body["theme"]))]
+    if body.get("audience") in compose.AUDIENCES:
+        f += ["--audience", body["audience"]]
+    if body.get("purpose") in compose.PURPOSES:
+        f += ["--purpose", body["purpose"]]
+    for k in ("audience_text", "purpose_text"):
+        v = re.sub(r"\s+", " ", str(body.get(k) or "")).strip()[:240]
+        if v:
+            f += ["--" + k.replace("_", "-"), v]
+    if body.get("carousel_style") in TH.STYLES:
+        f += ["--carousel-style", body["carousel_style"]]
     if body.get("eco"):
         f.append("--eco")
     return f
@@ -518,7 +531,7 @@ def do_make(jid, body):
         return j.update(status="error", text="The package was not written.")
     if want_car and pkg.get("carousel"):
         j["step"], j["pct"] = "Designing the carousel", max(j.get("pct", 0), 60)
-        rc = _stream(j, [sys.executable, str(HERE / "carousel.py"), str(rd), "--size", body.get("slide_size") if body.get("slide_size") in ("4:5", "1:1") else "4:5"])
+        rc = _stream(j, [sys.executable, str(HERE / "carousel.py"), str(rd)])
         if rc != 0:
             return j.update(status="error", text=next((l for l in reversed(j["log"]) if "Pillow" in l or "Error" in l), "Could not draw the carousel."))
     aspects = list(pkg.get("videos") or {})
@@ -635,7 +648,10 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(b)
+        try:
+            self.wfile.write(b)
+        except (BrokenPipeError, ConnectionResetError):
+            pass                                            # the page was closed before the answer arrived
 
     def _ok(self):
         host = (self.headers.get("Host") or "").split(":")[0]
@@ -647,7 +663,11 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad token"})
         parts = [x for x in path.split("/") if x]
         f = None
-        if len(parts) == 3:
+        if len(parts) == 3 and parts[1] == "theme":
+            t = TH.get(Path(parts[2]).stem, _depth=1)
+            t = TH.get(Path(parts[2]).stem) if t else None
+            f = Path(t["logo_path"]) if t and t.get("logo_path") else None
+        elif len(parts) == 3:
             f = OUT / Path(parts[1]).name / Path(parts[2]).name
         elif len(parts) == 4 and parts[2] == "carousel":
             f = OUT / Path(parts[1]).name / "carousel" / Path(parts[3]).name
@@ -728,6 +748,9 @@ class H(BaseHTTPRequestHandler):
         if path.startswith("/api/job/"):
             j = JOBS.get(path.rsplit("/", 1)[1])
             return self._send(200, {**j, "log": j["log"][-60:]} if j else {"status": "missing"})
+        if path == "/api/themes":
+            return self._send(200, {"themes": [TH.public(t) for t in TH.all_themes()], "styles": TH.STYLES, "motifs": TH.MOTIFS,
+                                    "audiences": compose.AUDIENCES, "purposes": compose.PURPOSES})
         if path.startswith("/api/board/"):
             try:
                 return self._send(200, board(path.rsplit("/", 1)[1]))
@@ -1008,6 +1031,80 @@ class H(BaseHTTPRequestHandler):
             except SRC.SourceError as e:
                 return self._send(400, {"error": str(e)})
             return self._send(200, {"docs": docs})
+        if path in ("/api/themes/save", "/api/themes/delete", "/api/themes/logo"):
+            try:
+                if path.endswith("save"):
+                    t = TH.save(body)
+                elif path.endswith("delete"):
+                    TH.delete(str(body.get("id", "")))
+                    t = None
+                else:
+                    t = TH.save_logo(str(body.get("id", "")), base64.b64decode(str(body.get("data", "")).split(",", 1)[-1]))
+            except (ValueError, OSError) as e:
+                return self._send(200, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001
+                return self._send(200, {"error": "Could not read that image: " + str(e)[:100]})
+            return self._send(200, {"ok": True, "theme": TH.public(t) if t else None, "themes": [TH.public(x) for x in TH.all_themes()]})
+        if path in ("/api/carousel/design", "/api/carousel/photo"):
+            f = OUT / Path(str(body.get("run", ""))).name
+            if not (f / "package.json").exists():
+                return self._send(404, {"error": "run not found"})
+            pkg = json.loads((f / "package.json").read_text("utf-8"))
+            car = pkg.get("carousel")
+            if not car:
+                return self._send(400, {"error": "This run has no carousel."})
+            if path.endswith("design"):
+                import carousel as CR
+                des = dict(car.get("design") or {})
+                for k, v in (body.get("design") or {}).items():
+                    if k == "theme" and TH.get(str(v), _depth=1):
+                        des["theme"] = TH.slug(str(v))
+                    elif k == "style" and v in TH.STYLES:
+                        des["style"] = v
+                    elif k == "size" and v in CR.SIZES:
+                        des["size"] = v
+                    elif k == "logo" and v in CR.LOGO_POS:
+                        des["logo"] = v
+                    elif k in ("label", "dashes", "counter", "motif"):
+                        des[k] = bool(v)
+                    elif k == "text" and v in ("S", "M", "L"):
+                        des["text"] = v
+                    elif k == "align" and v in ("left", "center"):
+                        des["align"] = v
+                    elif k == "pos" and v in ("auto", "top", "middle", "bottom"):
+                        des["pos"] = v
+                car["design"] = des
+            else:
+                try:
+                    i = int(body.get("slide"))
+                    sl = car["slides"][i]
+                except (TypeError, ValueError, IndexError):
+                    return self._send(400, {"error": "which slide?"})
+                if body.get("remove"):
+                    sl.pop("image", None)
+                else:
+                    try:
+                        import io
+                        from PIL import Image
+                        im = Image.open(io.BytesIO(base64.b64decode(str(body.get("data", "")).split(",", 1)[-1]))).convert("RGB")
+                    except Exception:  # noqa: BLE001
+                        return self._send(200, {"error": "That file is not an image I can read. Use JPG or PNG."})
+                    im.thumbnail((2200, 2200))
+                    ad = f / "carousel" / "assets"
+                    ad.mkdir(parents=True, exist_ok=True)
+                    name = f"s{i + 1:02d}-{int(time.time())}.jpg"
+                    for old in ad.glob(f"s{i + 1:02d}-*.jpg"):
+                        old.unlink()
+                    im.save(ad / name, quality=90)
+                    sl["image"] = name
+            pkg["edited"] = True
+            write_package(f, pkg)
+            try:
+                import carousel as CR
+                CR.render(f)
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                return self._send(200, {"error": "Saved, but the slides could not be drawn: " + str(e)[:140]})
+            return self._send(200, {"ok": True, "design": car.get("design"), "slides": sorted(x.name for x in (f / "carousel").glob("slide-*.png"))})
         if path == "/api/carousel/save":
             f = OUT / Path(str(body.get("run", ""))).name
             if not (f / "package.json").exists():
@@ -1018,20 +1115,25 @@ class H(BaseHTTPRequestHandler):
             if not car or not isinstance(sl, list) or not 3 <= len(sl) <= 12:
                 return self._send(400, {"error": "bad slides"})
             clean = []
-            for x in sl:
+            old = car.get("slides") or []
+            for k, x in enumerate(sl):
                 kd = x.get("kind") if x.get("kind") in compose.CAROUSEL_KINDS else "insight"
-                clean.append({"kind": kd, "label": str(x.get("label", ""))[:40], "headline": str(x.get("headline", ""))[:160], "body": str(x.get("body", ""))[:600],
-                              "points": [str(p)[:160] for p in (x.get("points") or []) if str(p).strip()][:4]})
+                item = {"kind": kd, "label": str(x.get("label", ""))[:40], "headline": str(x.get("headline", ""))[:200], "body": str(x.get("body", ""))[:600],
+                        "points": [str(p)[:160] for p in (x.get("points") or []) if str(p).strip()][:4]}
+                if k < len(old) and old[k].get("image"):
+                    item["image"] = old[k]["image"]
+                clean.append(item)
             brand, posts_ = B.load()
             ev = "\n".join([pkg["idea"], json.dumps(brand["products"]), pkg["angle"].get("evidence", "")]
                             + [t.get("title", "") + " " + t.get("text", "") for t in pkg.get("research", {}).get("items", [])])
             car.update(slides=clean, title=str(body.get("title") or car.get("title", ""))[:120])
-            car["issues"] = lint.carousel_issues(car, brand, ev, len(clean))
+            st_ = (car.get("design") or {}).get("style") or TH.get((car.get("design") or {}).get("theme") or pkg.get("theme")).get("carousel_style", "guide")
+            car["issues"] = lint.carousel_issues(car, brand, ev, len(clean), st_)
             pkg["edited"] = True
             write_package(f, pkg)
             try:
                 import carousel as CR
-                CR.render(f, body.get("slide_size") if body.get("slide_size") in ("4:5", "1:1") else "4:5")
+                CR.render(f)
             except (Exception, SystemExit) as e:  # noqa: BLE001
                 return self._send(200, {"ok": True, "issues": car["issues"], "error": "Saved, but the slides could not be drawn: " + str(e)[:120]})
             return self._send(200, {"ok": True, "issues": car["issues"]})

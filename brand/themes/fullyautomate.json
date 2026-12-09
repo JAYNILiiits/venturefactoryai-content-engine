@@ -1,0 +1,41 @@
+{
+ "id": "fullyautomate",
+ "name": "FullyAutomate.AI",
+ "domain": "fullyautomate.ai",
+ "tagline": "Business process automation",
+ "about": "FullyAutomate.AI builds deterministic workflow automation: rule-based pipelines that run the same way every time, around the clock, and log every run. It is the safe first step before AI, across finance ops, order-to-cash, procure-to-pay, HR and reporting.",
+ "audience": "finance and operations teams with repeatable, rule-bound processes",
+ "phrases": [
+  "Zero-error by design",
+  "Process before platform",
+  "AI-ready by default"
+ ],
+ "hashtags": [
+  "#ProcessAutomation",
+  "#Operations",
+  "#FinanceOps"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling.",
+  "Pragmatic, with a healthy realism about what AI should and should not do."
+ ],
+ "colors": {
+  "bg": "#FFFFFF",
+  "bg2": "#F3F5FB",
+  "ink": "#0E1530",
+  "body": "#3A425C",
+  "mute": "#8A90A6",
+  "accent": "#2348E8",
+  "accent2": "#0E1530",
+  "card": "#F5F7FF"
+ },
+ "dark": false,
+ "motif": "dots",
+ "wordmark": {
+  "text": "FullyAutomate",
+  "suffix": ".AI"
+ },
+ "carousel_style": "showcase"
+}

@@ -21,10 +21,35 @@ sys.path.insert(0, str(HERE))
 from cengine import tools  # noqa: E402
 import numpy as np  # noqa: E402
 INK, SLATE, YEL = (31, 41, 51), (88, 101, 111), (245, 196, 0)
+ON_ACC = INK
+BRAND = {"mark": "VentureFactory.AI", "name": "VENTUREFACTORY.AI", "domain": "venturefactory.ai", "tagline": "A collective of specialist AI companies", "logo": None}
+
+
+def use_theme(theme_id):
+    """Apply a brand theme to the video: accent colour, logo or name, tagline and web address. VentureFactory.AI keeps its own gold."""
+    global YEL, ON_ACC
+    try:
+        from cengine import themes as TH
+        t = TH.get(theme_id)
+    except Exception:  # noqa: BLE001
+        return
+    if not t:
+        return
+    if t["id"] not in ("venturefactory", "venturefactory-dark"):
+        YEL = TH.rgb(t["colors"]["accent"])
+        r, g, b = YEL
+        ON_ACC = INK if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else (255, 255, 255)
+    BRAND.update(mark=t["name"].replace(" (dark)", ""), name=t["name"].replace(" (dark)", "").upper(), domain=t.get("domain") or BRAND["domain"], tagline=t.get("tagline") or BRAND["tagline"], logo=t.get("logo_path"))
 FONTS = {"bold": ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
                   "/System/Library/Fonts/HelveticaNeue.ttc", "/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
          "reg": ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf",
-                 "/System/Library/Fonts/HelveticaNeue.ttc", "/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]}
+                 "/System/Library/Fonts/HelveticaNeue.ttc", "/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+         "semi": ["C:/Windows/Fonts/seguisb.ttf", "C:/Windows/Fonts/segoeuib.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+                  "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+         "light": ["C:/Windows/Fonts/segoeuil.ttf", "C:/Windows/Fonts/segoeuisl.ttf", "/System/Library/Fonts/HelveticaNeue.ttc",
+                   "/usr/share/fonts/opentype/inter/Inter-Light.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-ExtraLight.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+         "serif": ["C:/Windows/Fonts/georgia.ttf", "C:/Windows/Fonts/times.ttf", "/System/Library/Fonts/Supplemental/Georgia.ttf",
+                   "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"]}
 
 
 def log(*a):
@@ -107,17 +132,17 @@ class Painter:
         self.dark = [s["beat"] in ("turn", "intro", "outro") or (s["beat"] == "payoff" and i % 2 == 0) for i, s in enumerate(shots)]
         self.f_big = font("bold", int(u * 0.075))
         self.f_sm = font("reg", int(u * 0.034))
-        self.blob_y = self._blob((250, 196, 20), int(u * 0.75), 120)
+        self.blob_y = self._blob(YEL, int(u * 0.75), 120)
         self.blob_g = self._blob((150, 170, 190), int(u * 0.9), 80)
         self.grid = self._grid()
         self.vig = self._vignette()
         self.card = {k: self._card(k) for k in ("plain", "check", "gold")}
-        self.halo = self._blob((255, 205, 40), int(u * 0.5), 200)
+        self.halo = self._blob(YEL, int(u * 0.5), 200)
         self.star = self._star()
         rng = np.random.default_rng(7)
         self.parts = [(rng.random(), rng.random(), 0.004 + rng.random() * 0.007, 0.02 + rng.random() * 0.05, rng.random() * 6.3) for _ in range(28)]
         self.cache = {}
-        self.tagline = "A collective of specialist AI companies"
+        self.tagline = BRAND["tagline"]
         self.end_title = "Start with one task"
 
     # ---------- sprites
@@ -159,7 +184,7 @@ class Painter:
         im = Image.new("RGBA", (s * 2, s * 2), (0, 0, 0, 0))
         d = Draw.Draw(im)
         c = s
-        d.polygon([(c, 0), (c + s * 0.14, c - s * 0.14), (s * 2, c), (c + s * 0.14, c + s * 0.14), (c, s * 2), (c - s * 0.14, c + s * 0.14), (0, c), (c - s * 0.14, c - s * 0.14)], fill=(255, 210, 40, 255))
+        d.polygon([(c, 0), (c + s * 0.14, c - s * 0.14), (s * 2, c), (c + s * 0.14, c + s * 0.14), (c, s * 2), (c - s * 0.14, c + s * 0.14), (0, c), (c - s * 0.14, c - s * 0.14)], fill=YEL + (255,))
         return im.filter(self.Filter.GaussianBlur(0.8))
 
     def _card(self, kind):
@@ -171,7 +196,7 @@ class Painter:
         Draw.Draw(sh).rounded_rectangle([pad, pad + 14, pad + cw, pad + ch + 14], 18, fill=(30, 42, 54, 95))
         im.alpha_composite(sh.filter(Filter.GaussianBlur(int(u * 0.016))))
         d = Draw.Draw(im)
-        out = (245, 196, 0, 255) if kind == "gold" else (221, 226, 232, 255)
+        out = YEL + (255,) if kind == "gold" else (221, 226, 232, 255)
         d.rounded_rectangle([pad, pad, pad + cw, pad + ch], 18, fill=WHITE + (255,), outline=out, width=5 if kind == "gold" else 2)
         d.rounded_rectangle([pad + 16, pad + 18, pad + 16 + cw * 0.22, pad + 18 + cw * 0.22], 10, fill=(31, 41, 51, 255) if kind != "plain" else (214, 220, 227, 255))
         for i in range(4):
@@ -180,7 +205,7 @@ class Painter:
         if kind in ("check", "gold"):
             r = int(cw * 0.15)
             cx, cy = pad + cw - r - 4, pad + r + 4
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(245, 196, 0, 255))
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=YEL + (255,))
             d.line([(cx - r * 0.45, cy), (cx - r * 0.1, cy + r * 0.38), (cx + r * 0.5, cy - r * 0.38)], fill=(31, 41, 51, 255), width=max(3, int(r * 0.26)), joint="curve")
         return im
 
@@ -199,7 +224,7 @@ class Painter:
         if a <= 0:
             return
         d = self.Draw.Draw(ov)
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(245, 196, 0, int(a)), width=w)
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=YEL + (int(a),), width=w)
 
     def glowline(self, ov, x0, x1, y, prog, w=1.0):
         d = self.Draw.Draw(ov)
@@ -207,8 +232,8 @@ class Painter:
         if xe - x0 < 3:
             return
         for ww, a in ((int(20 * w), 38), (int(12 * w), 90), (int(5 * w), 255)):
-            d.line([(x0, y), (xe, y)], fill=(245, 196, 0, a), width=max(2, ww))
-        d.ellipse([xe - 9, y - 9, xe + 9, y + 9], fill=(255, 236, 140, 255))
+            d.line([(x0, y), (xe, y)], fill=YEL + (a,), width=max(2, ww))
+        d.ellipse([xe - 9, y - 9, xe + 9, y + 9], fill=tuple(min(255, v + 60) for v in YEL) + (255,))
 
     # ---------- background
     def background(self, T, dark=False):
@@ -226,7 +251,7 @@ class Painter:
             yy = (y0 - T * sp) % 1.0
             r = sz * u * 1.4
             xx = (x + 0.02 * math.sin(T + ph)) * W
-            d.ellipse([xx - r, yy * H - r, xx + r, yy * H + r], fill=(245, 196, 0, int(60 + 50 * math.sin(T * 1.7 + ph))))
+            d.ellipse([xx - r, yy * H - r, xx + r, yy * H + r], fill=YEL + (int(60 + 50 * math.sin(T * 1.7 + ph)),))
         im.paste(ov, (0, 0), ov)
         return im
 
@@ -308,7 +333,7 @@ class Painter:
                 a = T * 0.35 + k * math.tau / 14
                 r1, r2 = u * 0.18, u * (0.62 + 0.04 * math.sin(T * 2 + k))
                 d.polygon([(W / 2 + math.cos(a) * r1, hy + math.sin(a) * r1), (W / 2 + math.cos(a + 0.07) * r2, hy + math.sin(a + 0.07) * r2),
-                           (W / 2 + math.cos(a - 0.07) * r2, hy + math.sin(a - 0.07) * r2)], fill=(245, 196, 0, int(48 * clamp(e))))
+                           (W / 2 + math.cos(a - 0.07) * r2, hy + math.sin(a - 0.07) * r2)], fill=YEL + (int(48 * clamp(e)),))
             base.paste(ov, (0, 0), ov)
             self.put(base, cards["gold"], W / 2, hy - e * u * 0.05 + math.sin(T * 2.2) * u * 0.008, scale=lerp(0.9, 1.3, e), rot=math.sin(T * 1.6) * 2)
             for k in range(9):
@@ -325,8 +350,8 @@ class Painter:
         pulse = 1 + 0.035 * math.sin(T * 5.5)
         spr = self.Image.new("RGBA", (bw + 40, bh + 40), (0, 0, 0, 0))
         d = self.Draw.Draw(spr)
-        d.rounded_rectangle([20, 20, 20 + bw, 20 + bh], bh // 2, fill=(245, 196, 0, 255))
-        d.text((20 + bw / 2, 20 + bh / 2), "venturefactory.ai", font=self.f_btn, fill=INK + (255,), anchor="mm")
+        d.rounded_rectangle([20, 20, 20 + bw, 20 + bh], bh // 2, fill=YEL + (255,))
+        d.text((20 + bw / 2, 20 + bh / 2), BRAND["domain"], font=self.f_btn, fill=ON_ACC + (255,), anchor="mm")
         self.put(base, spr, W / 2, hy + ch * 0.62, scale=pulse * clamp(e * 1.2, 0.01), alpha=clamp(e * 1.5))
 
     # ---------- text
@@ -390,9 +415,9 @@ class Painter:
                     continue
                 if hi:
                     bar = ease((t - st - 0.1) / 0.45)
-                    d.rounded_rectangle([x - 8, cy - size * 0.02, x - 8 + (wd + 16) * bar, cy + size * 0.84], 8, fill=(245, 196, 0, int(255 * out)))
+                    d.rounded_rectangle([x - 8, cy - size * 0.02, x - 8 + (wd + 16) * bar, cy + size * 0.84], 8, fill=YEL + (int(255 * out),))
                 tmp = self.Image.new("RGBA", (int(wd + size), int(size * 1.6)), (0, 0, 0, 0))
-                self.Draw.Draw(tmp).text((tmp.width / 2, tmp.height / 2), w, font=f, fill=(INK if hi else ink) + (255,), anchor="mm")
+                self.Draw.Draw(tmp).text((tmp.width / 2, tmp.height / 2), w, font=f, fill=(ON_ACC if hi else ink) + (255,), anchor="mm")
                 sc = lerp(0.55, 1.0, clamp(e)) if e < 1 else 1.0 + max(0, 0.05 * math.sin(clamp(e - 1, 0, 1) * 3))
                 tmp = tmp.resize((max(1, int(tmp.width * sc)), max(1, int(tmp.height * sc))), self.Image.BILINEAR)
                 tmp.putalpha(tmp.getchannel("A").point(lambda v: int(v * clamp(e * 1.8) * out)))
@@ -442,8 +467,8 @@ class Painter:
             for i, w, wd in row:
                 if i == cur:
                     s = 1.0 + 0.06 * (1 - clamp(pop))
-                    d.rounded_rectangle([x - 8, cy - lh * 0.4 * s, x + wd + 8, cy + lh * 0.4 * s], int(u * 0.022), fill=(245, 196, 0, 255))
-                d.text((x, cy), w, font=f, fill=INK + (255,), anchor="lm")
+                    d.rounded_rectangle([x - 8, cy - lh * 0.4 * s, x + wd + 8, cy + lh * 0.4 * s], int(u * 0.022), fill=YEL + (255,))
+                d.text((x, cy), w, font=f, fill=ON_ACC + (255,), anchor="lm")
                 x += wd + sp
         base.paste(ov, (0, 0), ov)
 
@@ -458,8 +483,8 @@ class Painter:
         """The company logo (brand/logo.png), sized for the intro card. None if missing."""
         if not hasattr(self, "_lg"):
             self._lg = None
-            p = Path(__file__).resolve().parent / "brand" / "logo.png"
-            if p.exists():
+            p = Path(BRAND["logo"]) if BRAND.get("logo") else None
+            if p and p.exists():
                 lg = self.Image.open(p).convert("RGBA")
                 h = int(self.u * (0.13 if self.vert else 0.15))
                 self._lg = lg.resize((int(lg.width * h / lg.height), h), self.Image.LANCZOS)
@@ -481,7 +506,7 @@ class Painter:
                 lg.putalpha(lg.getchannel("A").point(lambda v: v * a // 255))
                 im.paste(lg, (int(W / 2 - lg.width / 2), int(H * 0.53 - lg.height - self.u * 0.04)), lg)
             else:
-                d.text((W / 2, H * 0.47), "VENTUREFACTORY.AI", font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
+                d.text((W / 2, H * 0.47), BRAND["name"], font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
             d.text((W / 2, H * 0.58), self.tagline, font=self.f_sm, fill=(170, 182, 192, a), anchor="mm")
         else:
             e = eob(t / 0.8)
@@ -493,8 +518,8 @@ class Painter:
                 d.text((W / 2, H * 0.63 + k * self.f_big.size * 1.15), ln, font=self.f_big, fill=(255, 255, 255, a), anchor="mm")
             bw, bh = int(u * 0.56), int(u * 0.1)
             y = H * 0.63 + len(lines) * self.f_big.size * 1.15 + bh * 0.4
-            d.rounded_rectangle([W / 2 - bw / 2, y, W / 2 + bw / 2, y + bh], bh // 2, fill=(245, 196, 0, a))
-            d.text((W / 2, y + bh / 2), "venturefactory.ai", font=self.f_btn, fill=INK + (a,), anchor="mm")
+            d.rounded_rectangle([W / 2 - bw / 2, y, W / 2 + bw / 2, y + bh], bh // 2, fill=YEL + (a,))
+            d.text((W / 2, y + bh / 2), BRAND["domain"], font=self.f_btn, fill=ON_ACC + (a,), anchor="mm")
         im.paste(ov, (0, 0), ov)
         im.paste(self.vig, (0, 0), self.vig)
         return im
@@ -517,13 +542,13 @@ class Painter:
         self.captions(im, si, t)
         d = self.Draw.Draw(im)
         d.rectangle([0, 0, W * (self.starts[si] + t) / self.total, max(4, int(u * 0.007))], fill=YEL)
-        d.text((W / 2, H * 0.958), "VentureFactory.AI", font=self.f_mark, fill=(150, 162, 172) if dk else SLATE, anchor="mm")
+        d.text((W / 2, H * 0.958), BRAND.get("mark") or BRAND["name"].title(), font=self.f_mark, fill=(150, 162, 172) if dk else SLATE, anchor="mm")
         if t < 0.34:  # yellow wipe between scenes
             q = t / 0.34
             ov = self.Image.new("RGBA", (W, H), (0, 0, 0, 0))
             dd = self.Draw.Draw(ov)
             x = lerp(-W * 0.4, W * 1.25, ease(q))
-            dd.polygon([(x - W * 0.35, 0), (x + W * 0.1, 0), (x - W * 0.05, H), (x - W * 0.5, H)], fill=(245, 196, 0, int(255 * (1 - q * q))))
+            dd.polygon([(x - W * 0.35, 0), (x + W * 0.1, 0), (x - W * 0.05, H), (x - W * 0.5, H)], fill=YEL + (int(255 * (1 - q * q)),))
             dd.polygon([(x - W * 0.5, 0), (x - W * 0.35, 0), (x - W * 0.5, H), (x - W * 0.65, H)], fill=(255, 255, 255, int(200 * (1 - q))))
             im.paste(ov, (0, 0), ov)
         return im
@@ -849,6 +874,7 @@ def render(run_dir, aspect=None, draft=False, music=None, voice=None, fps=None, 
     voice = prefs["voice_on"] if voice is None else voice
     d = Path(run_dir)
     pkg = json.loads((d / "package.json").read_text("utf-8"))
+    use_theme(pkg.get("theme") or (pkg.get("options") or {}).get("theme") or "venturefactory")
     size = size or aspect
     src = aspect if aspect in pkg["videos"] else ("9:16" if "9:16" in pkg["videos"] and size in ("1:1", "4:5", "9:16") else next(iter(pkg["videos"])))
     aspect = size or src

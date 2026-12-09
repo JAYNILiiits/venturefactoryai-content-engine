@@ -1,0 +1,21 @@
+{
+ "id": "venturefactory-dark",
+ "name": "VentureFactory.AI (dark)",
+ "domain": "venturefactory.ai",
+ "tagline": "A collective of specialist AI companies",
+ "parent": "venturefactory",
+ "colors": {
+  "bg": "#28323B",
+  "bg2": "#34404B",
+  "ink": "#FFFFFF",
+  "body": "#C3CCD3",
+  "mute": "#8F9BA5",
+  "accent": "#FFF64E",
+  "accent2": "#B8C2CA",
+  "card": "#34404B"
+ },
+ "dark": true,
+ "motif": "glowline",
+ "logo": "brand/logo.png",
+ "carousel_style": "guide"
+}

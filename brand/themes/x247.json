@@ -1,0 +1,40 @@
+{
+ "id": "x247",
+ "name": "X247.AI",
+ "domain": "x247.ai",
+ "tagline": "Conversational AI for businesses",
+ "about": "X247.AI builds enterprise AI assistants connected to a company's own data (CRM, documents, knowledge bases, APIs), so employees and customers ask in plain language and get sourced answers.",
+ "audience": "sales, support and frontline teams, new hires, customers and leadership",
+ "phrases": [
+  "Speak to your data.",
+  "Always on. Always yours.",
+  "Break information asymmetry."
+ ],
+ "hashtags": [
+  "#ConversationalAI",
+  "#EnterpriseAI",
+  "#KnowledgeManagement"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling."
+ ],
+ "colors": {
+  "bg": "#DDF6F8",
+  "bg2": "#CDEFF3",
+  "ink": "#0B0B0B",
+  "body": "#2E3A40",
+  "mute": "#6B7B82",
+  "accent": "#1E7BE6",
+  "accent2": "#000000",
+  "card": "#FFFFFF"
+ },
+ "dark": false,
+ "motif": "chat",
+ "wordmark": {
+  "text": "X247",
+  "suffix": ".AI"
+ },
+ "carousel_style": "showcase"
+}

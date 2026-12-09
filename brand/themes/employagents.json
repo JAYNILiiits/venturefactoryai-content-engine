@@ -1,0 +1,41 @@
+{
+ "id": "employagents",
+ "name": "EmployAgents.AI",
+ "domain": "employagents.ai",
+ "tagline": "AI agents for business operations",
+ "about": "EmployAgents.AI recruits AI agents for roles that don't need a human, from a single agent to an agentic team or an autonomous venture, so people can focus on the work that does.",
+ "audience": "operations leaders and founders who want to hand repeatable roles to AI agents",
+ "phrases": [
+  "A new kind of hire",
+  "Let humans do the work",
+  "Hire one. Hire ten."
+ ],
+ "hashtags": [
+  "#AIAgents",
+  "#AgenticAI",
+  "#Operations"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling.",
+  "Can be lightly witty about hiring agents, never flippant about people."
+ ],
+ "colors": {
+  "bg": "#03070C",
+  "bg2": "#0B1722",
+  "ink": "#FFFFFF",
+  "body": "#C7D2DC",
+  "mute": "#7F8C99",
+  "accent": "#1E9BD7",
+  "accent2": "#F2994A",
+  "card": "#0B1722"
+ },
+ "dark": true,
+ "motif": "hex",
+ "wordmark": {
+  "text": "EmployAgents",
+  "suffix": ".AI"
+ },
+ "carousel_style": "showcase"
+}

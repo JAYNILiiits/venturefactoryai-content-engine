@@ -1,0 +1,55 @@
+{
+ "id": "getai",
+ "name": "GETAI Foundation",
+ "domain": "getai.org",
+ "tagline": "AI inclusion & social impact",
+ "about": "GETAI Foundation offers free AI education and skills training, virtually or in person, often with local partners. Volunteer practitioners from the VentureFactory.AI collective give their time pro bono. It serves people at risk of being left behind: women, children and youth, older adults and small entrepreneurs.",
+ "audience": "communities, educators, NGOs, CSR partners and volunteers",
+ "phrases": [
+  "AI awareness, education and capability",
+  "left out of the conversation",
+  "at no cost"
+ ],
+ "hashtags": [
+  "#GETAIFoundation",
+  "#AIAwareness",
+  "#DigitalInclusion",
+  "#AIForGood"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling.",
+  "Hopeful and inclusive; speak about people and communities, not technology."
+ ],
+ "colors": {
+  "bg": "#0E2E29",
+  "bg2": "#103A33",
+  "ink": "#FFFFFF",
+  "body": "#CFE3DC",
+  "mute": "#8FB0A6",
+  "accent": "#6FCFA5",
+  "accent2": "#2E8B76",
+  "card": "#15413A"
+ },
+ "dark": true,
+ "motif": "rings",
+ "wordmark": {
+  "text": "GET",
+  "suffix": "AI",
+  "sub": "FOUNDATION"
+ },
+ "samples": [
+  "AI is already part of everyday life. But not everyone has had the opportunity to understand what it can do, or how it could make a difference in their lives.\n\nAt GETAI Foundation, we're working to change that, bringing AI awareness, education and capability to communities that are often left out of the conversation."
+ ],
+ "carousel_example": [
+  "We tend to think of AI as *a tool we can choose to use.*",
+  "Increasingly, it is becoming part of *how we learn, work, find information and solve problems.*",
+  "That makes *understanding what AI can do* more important.",
+  "It can help someone *analyse information, learn a new skill or develop an idea.*",
+  "It can also help them *begin something new* or solve an everyday problem.",
+  "Knowing what is possible gives people *more possibilities.*",
+  "GETAI Foundation helps make that understanding *accessible to more people and communities.*"
+ ],
+ "carousel_style": "statement"
+}

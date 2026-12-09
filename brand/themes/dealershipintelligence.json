@@ -1,0 +1,39 @@
+{
+ "id": "dealershipintelligence",
+ "name": "DealershipIntelligence.AI",
+ "domain": "dealershipintelligence.ai",
+ "tagline": "AI for automotive retail",
+ "about": "DealershipIntelligence.AI brings AI transformation to automobile dealerships across sales, service, inventory, finance and customer experience, starting with an AI60 session that maps 40+ use cases.",
+ "audience": "owners and leaders of medium-sized dealerships and dealer groups",
+ "phrases": [
+  "Intelligence that drives every dealership forward.",
+  "Built with dealership leaders, not just for them."
+ ],
+ "hashtags": [
+  "#AutomotiveRetail",
+  "#Dealerships",
+  "#AIinAuto"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling."
+ ],
+ "colors": {
+  "bg": "#070B16",
+  "bg2": "#101629",
+  "ink": "#FFFFFF",
+  "body": "#C9CEDB",
+  "mute": "#7C8399",
+  "accent": "#C0175D",
+  "accent2": "#E06A9A",
+  "card": "#111829"
+ },
+ "dark": true,
+ "motif": "curve",
+ "wordmark": {
+  "text": "DEALERSHIP INTELLIGENCE",
+  "suffix": ".AI"
+ },
+ "carousel_style": "showcase"
+}

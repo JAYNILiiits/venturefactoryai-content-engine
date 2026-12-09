@@ -325,6 +325,13 @@ class Tests(unittest.TestCase):
         rc = vf.main(["--edit", str(run), "--comment", "Make slide 2 calmer", "--scope", "carousel"] + base)
         self.assertIn(rc, (0, 2))
         self.assertTrue((out / (run.name + "-v2") / "package.json").exists())
+        Mock.calls.clear()                                                           # a design-only request changes the look, not the words
+        self.assertIn(vf.main(["--edit", str(run), "--comment", "No brand name at the top, logo at the bottom", "--scope", "carousel"] + base), (0, 2))
+        v = sorted(out.glob(run.name + "-v*"))[-1]
+        p2 = json.loads((v / "package.json").read_text("utf-8"))
+        self.assertEqual((p2["carousel"]["design"]["label"], p2["carousel"]["design"]["logo"]), (False, "bottom-right"))
+        self.assertEqual(p2["carousel"]["slides"], pkg["carousel"]["slides"])
+        self.assertNotIn("carousel", [c[0] for c in Mock.calls])
         try:
             import PIL  # noqa: F401
         except ImportError:
@@ -332,6 +339,72 @@ class Tests(unittest.TestCase):
         import carousel
         pdf = carousel.render(run)
         self.assertTrue(pdf.exists() and len(list((run / "carousel").glob("slide-*.png"))) == len(pkg["carousel"]["slides"]))
+
+    def test_themes_design_and_brand_writing(self):
+        from cengine import compose, themes as TH
+        ids = [t["id"] for t in TH.all_themes()]
+        for k in ("venturefactory", "venturefactory-dark", "getai", "trainus", "beyondz", "employagents", "x247", "themelios",
+                  "limner", "dealershipintelligence", "internalauditors", "fullyautomate"):
+            self.assertIn(k, ids)
+        self.assertEqual(ids[0], "venturefactory")
+        dark = TH.get("venturefactory-dark")
+        self.assertTrue(dark["samples"] and dark["colors"]["bg"] != TH.get("venturefactory")["colors"]["bg"])  # borrows words, own look
+        self.assertEqual(TH.get("nope")["id"], "venturefactory")
+        old = TH.CUSTOM
+        TH.CUSTOM = Path(self.tmp) / "themes"
+        try:
+            with self.assertRaises(ValueError):
+                TH.save({"name": "No colours"})
+            t = TH.save({"name": "Acme Ops", "colors": {"bg": "#101820", "ink": "#ffffff", "accent": "#FF6A13"}, "voice": "Warm and direct\nWarm and direct",
+                         "samples": "First real post about the warehouse team and the Monday report they rebuild by hand.\n---\nshort", "hashtags": "#Ops, AI"})
+            self.assertEqual((t["id"], t["custom"], t["colors"]["accent"], t["hashtags"]), ("acme-ops", True, "#FF6A13", ["#Ops", "#AI"]))
+            self.assertEqual(t["voice"], ["Warm and direct"])
+            self.assertEqual(len(t["samples"]), 1)                                       # too-short samples are dropped
+            self.assertEqual(TH.save({"name": "GETAI Foundation", "colors": t["colors"]})["id"], "getai-foundation")  # never overwrites a built-in id
+            with self.assertRaises(ValueError):
+                TH.delete("getai")                                                       # built-ins stay
+            b = TH.brand_for(BRAND, TH.get("getai"))
+            self.assertEqual((b["name"], b["theme"], b["products"]), ("GETAI Foundation", "getai", []))
+            self.assertEqual(len(b["voice"]["rules"]), len(set(b["voice"]["rules"])))
+        finally:
+            TH.CUSTOM = old
+        ids = [t["id"] for t in TH.all_themes()]
+        patch, text = compose.split_design("at top dont add venture factory logo its there in down Stronger cover line.", {}, ids)
+        self.assertEqual(patch, {"label": False, "logo": "bottom-right"})
+        self.assertEqual(text, "Stronger cover line.")
+        patch, text = compose.split_design("Use the GETAI theme and bigger text", {}, ids)
+        self.assertEqual((patch.get("theme"), patch.get("text"), text), ("getai", "L", ""))
+        self.assertEqual(compose.split_design("Make slide 3 calmer", {}, ids), ({}, "Make slide 3 calmer"))
+        self.assertIn("plant heads", compose.who_line({"audience_text": "plant heads in cement", "purpose": "event"}))
+        car = {"title": "t", "slides": [{"kind": "cover", "headline": "We think of AI as *a tool we choose.*"},
+                                        {"kind": "insight", "headline": "Most of it is *already* in the tools you use."},
+                                        {"kind": "cta", "headline": "The question is *how you take part.*"}]}
+        self.assertFalse([m for _, _, m in lint.carousel_issues(car, BRAND, "", 3, "statement") if "highlight" in m])
+        car["slides"][1]["headline"] = "Most of it is *already in the tools."
+        self.assertTrue([m for _, _, m in lint.carousel_issues(car, BRAND, "", 3, "statement") if "*" in m or "highlight" in m])
+
+    def test_carousel_looks_and_photo(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            return
+        import carousel
+        run = Path(self.tmp) / "car_run"
+        (run / "carousel" / "assets").mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (900, 700), (200, 40, 40)).save(run / "carousel" / "assets" / "s02.jpg")
+        slides = [{"kind": "cover", "label": "", "headline": "We think of AI as *a tool we choose.*", "body": "", "points": []},
+                  {"kind": "insight", "label": "Field", "headline": "It is *already* in the tools you use.", "body": "One calm line.", "points": [], "image": "s02.jpg"},
+                  {"kind": "cta", "label": "", "headline": "The question is *how you take part.*", "body": "", "points": []}]
+        for style, theme in (("statement", "getai"), ("showcase", "beyondz"), ("guide", "venturefactory-dark"), ("statement", "trainus")):
+            pkg = {"theme": theme, "carousel": {"title": "Test", "slides": slides, "design": {"style": style, "theme": theme, "size": "1:1", "label": True}}}
+            (run / "package.json").write_text(json.dumps(pkg), "utf-8")
+            pdf = carousel.render(run)
+            pngs = sorted((run / "carousel").glob("slide-*.png"))
+            self.assertTrue(pdf.exists() and len(pngs) == 3, style)
+            im = Image.open(pngs[1]).convert("RGB")
+            self.assertEqual(im.size, (1080, 1080))
+            reds = sum(1 for x in range(0, 1080, 40) for y in range(0, 1080, 40) if (lambda p: p[0] > p[1] + 15)(im.getpixel((x, y))))
+            self.assertGreater(reds, 60, style)                                         # the (red) photo is on the slide
 
     def test_readers_and_human_lint(self):
         from cengine import sources as SRC

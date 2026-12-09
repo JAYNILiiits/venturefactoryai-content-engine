@@ -1,0 +1,42 @@
+{
+ "id": "themelios",
+ "name": "Themelios Technologies",
+ "domain": "themeliostechnologies.com",
+ "tagline": "AI & data expertise in the UK",
+ "about": "Themelios Technologies is a London-based consultancy helping British businesses turn data, processes and AI into lasting results, from first strategy conversation to long-term delivery.",
+ "audience": "UK business leaders exploring or maturing their use of data and AI",
+ "phrases": [
+  "Build intelligence. The right way.",
+  "Built for longevity",
+  "Yours to act on."
+ ],
+ "hashtags": [
+  "#DataStrategy",
+  "#AIinBusiness",
+  "#UKBusiness"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling.",
+  "Deliberate and long-term; favour lasting value over quick wins."
+ ],
+ "colors": {
+  "bg": "#E6E6E6",
+  "bg2": "#DCDDE0",
+  "ink": "#1F3A6E",
+  "body": "#3B4A66",
+  "mute": "#7A869C",
+  "accent": "#1F3A6E",
+  "accent2": "#8FA0BE",
+  "card": "#F4F4F4"
+ },
+ "dark": false,
+ "motif": "lines",
+ "wordmark": {
+  "text": "THEMELIOS",
+  "sub": "TECHNOLOGIES",
+  "serif": true
+ },
+ "carousel_style": "showcase"
+}

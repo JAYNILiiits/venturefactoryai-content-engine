@@ -1,0 +1,39 @@
+{
+ "id": "limner",
+ "name": "Limner Consulting",
+ "domain": "limnerconsulting.com",
+ "tagline": "Business intelligence & business reengineering",
+ "about": "Limner Consulting provides MIS, data analytics and visualisation, helping top management monitor, analyse and interpret performance across operations, with process re-engineering where it matters.",
+ "audience": "business owners and top management who need a clear view of performance",
+ "phrases": [
+  "Know your business like never before",
+  "Data from any source"
+ ],
+ "hashtags": [
+  "#BusinessIntelligence",
+  "#DataAnalytics",
+  "#MIS"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling."
+ ],
+ "colors": {
+  "bg": "#F1EFEB",
+  "bg2": "#E8E4DD",
+  "ink": "#444444",
+  "body": "#555555",
+  "mute": "#8A8580",
+  "accent": "#D2603A",
+  "accent2": "#E9B54C",
+  "card": "#FFFFFF"
+ },
+ "dark": false,
+ "motif": "bars",
+ "wordmark": {
+  "text": "LIMNER",
+  "sub": "CONSULTING"
+ },
+ "carousel_style": "showcase"
+}

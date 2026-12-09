@@ -36,22 +36,28 @@ The video is designed motion graphics in the VentureFactory.AI look, made locall
 Hashtags come from your pasted posts, tags trending on Mastodon, and a short evergreen list; only ones related to your idea are used. LinkedIn and Instagram have no open trending feed, so pasting is the honest route.
 Edit from the command line: `python content_engine.py --edit out/<run> --comment "make the hook punchier" --scope both`.
 
-## How it works now (1.1)
+## How it works now (1.2)
 
-1. **Idea.** Write 2 or 3 lines. Add files, links or notes if you have them. Tick what to make: Video, Posts, Carousel.
+1. **Idea.** Write 2 or 3 lines. Pick the **brand**, **for whom** and the **goal**. Add files, links or notes if you have them. Tick what to make: Video, Posts, Carousel.
 2. **Storyline.** Press *Find 3 storylines*. It reads Google, YouTube and Instagram-style searches, Google Trends and your sources, then offers three different ways to tell it. Pick one, or press *Change it* to rewrite one, or *Show 3 more*.
 3. **Content.** The video, the carousel (LinkedIn PDF and Instagram slides) and the posts are made for that storyline. Edit any word, or ask for a change in plain words. *All storylines* takes you back to pick another one; what you made stays.
+
+**Brands** (top menu): 12 built-in brands for the collective, each with its own colours, pattern, logo, carousel look, voice and real posts. Press *Copy and edit* to change one, or *New brand* to make your own (colours, logo, pattern, look, voice notes and two or three real posts to learn from). Your brands live in `state/themes/` and never go to GitHub.
+
+**Carousel Design panel** (Result, Carousel tab): change the look, brand, logo position, top label, text size, alignment and shape. Slides redraw at once. Add a photo to any slide. Wrap words in `*stars*` to highlight them. "Ask for a change" also takes design requests such as "no brand name at the top, logo at the bottom".
 
 **Company brain** (top menu): add your guides, catalogues and the website. They teach the writing style only; their facts, client names and numbers are never used unless you switch a file to *Facts*. Press *Learn the house style* after adding files.
 
 Command line equivalents:
 ```
-python content_engine.py "your idea" --stage storylines --attach <id>
+python content_engine.py "your idea" --stage storylines --attach <id> --theme getai --audience leaders --purpose insight
+python content_engine.py "your idea" --stage storylines --audience-text "plant heads in cement" --purpose-text "invite them to the AI60 session"
 python content_engine.py --board out/<name>-board --pick 2 --outputs video,posts,carousel
 python content_engine.py --board out/<name>-board --more
 python content_engine.py --board out/<name>-board --tweak 1 --comment "start with a logistics team"
-python carousel.py out/<name>-s2
+python carousel.py out/<name>-s2 --theme trainus
 ```
+Brand ids: venturefactory, venturefactory-dark, getai, trainus, beyondz, employagents, x247, themelios, limner, dealershipintelligence, internalauditors, fullyautomate. Carousel looks: `--carousel-style statement|showcase|guide`.
 
 ## Dashboard (easiest)
 

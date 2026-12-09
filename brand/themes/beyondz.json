@@ -1,0 +1,41 @@
+{
+ "id": "beyondz",
+ "name": "Beyond Z Technologies",
+ "domain": "beyondz.ai",
+ "tagline": "AI advisory & custom engineering",
+ "about": "Beyond Z (Deep Tech Labs) is a boutique AI consulting and engineering firm in the VentureFactory.AI collective, offering AI advisory, custom builds, digital transformation and training, starting with AI60 discovery sessions.",
+ "audience": "business owners and leadership teams at any stage of AI adoption",
+ "phrases": [
+  "Tailored. Transformative.",
+  "One hour. Infinite possibilities."
+ ],
+ "hashtags": [
+  "#AIConsulting",
+  "#DigitalTransformation",
+  "#CustomAI"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling.",
+  "A little bolder and more ambitious than the parent brand, still never hype."
+ ],
+ "colors": {
+  "bg": "#04060B",
+  "bg2": "#0A1222",
+  "ink": "#FFFFFF",
+  "body": "#C9D3E3",
+  "mute": "#7D8AA0",
+  "accent": "#3B82F6",
+  "accent2": "#22D3EE",
+  "card": "#0D1626"
+ },
+ "dark": true,
+ "motif": "arc",
+ "wordmark": {
+  "text": "BEYOND",
+  "suffix": "Z",
+  "sub": "DEEP TECH LABS"
+ },
+ "carousel_style": "showcase"
+}

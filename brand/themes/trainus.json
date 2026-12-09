@@ -1,0 +1,48 @@
+{
+ "id": "trainus",
+ "name": "TrainUs.AI",
+ "domain": "trainus.ai",
+ "tagline": "AI adoption & workforce training",
+ "about": "TrainUs.AI gives every employee affected by a new system a personal AI tutor, Jo, trained on the actual implementation and on their role, with support that continues beyond training into everyday use.",
+ "audience": "leadership teams running digital transformation, HR and L&D heads, and the employees adopting new systems",
+ "phrases": [
+  "Every employee, personally trained.",
+  "Technology doesn't transform your business. People do.",
+  "Jo stays until adoption is done."
+ ],
+ "hashtags": [
+  "#AIAdoption",
+  "#AITraining",
+  "#HumanCenteredAI",
+  "#ChangeManagement"
+ ],
+ "voice": [
+  "Measured and reflective, like a thoughtful colleague sharing something they have noticed at work.",
+  "Complete, connected sentences; no strings of fragments, no slogans.",
+  "British spelling.",
+  "Human-centred: dignity, privacy and confidence of the people learning."
+ ],
+ "colors": {
+  "bg": "#FBF7E6",
+  "bg2": "#F4EDCF",
+  "ink": "#111418",
+  "body": "#3A3F45",
+  "mute": "#7B7F86",
+  "accent": "#F7DF1E",
+  "accent2": "#111418",
+  "card": "#FFFFFF",
+  "hi": "#111418",
+  "hibg": "#F7DF1E"
+ },
+ "dark": false,
+ "motif": "steps",
+ "wordmark": {
+  "text": "TrainUs",
+  "suffix": ".AI",
+  "box": true
+ },
+ "samples": [
+  "Lately, this gap between implementing AI and getting people comfortable using it has been coming up more often. Much of the uncertainty only becomes apparent once employees start working with a system. A workflow that seemed straightforward during training might be difficult to navigate in practice, or someone might be unsure how to handle an unexpected output. These are questions that are difficult to anticipate in a training session.\n\nThis is why the support around an implementation matters just as much as the implementation itself. People need to be able to ask questions as they encounter them, learn at their own pace and understand how a new system applies to the work they actually do.\n\nThis is the thinking behind TrainUs.AI. Through Jo, its personal AI tutor, employees get guidance tailored to the systems being implemented and their own roles, with support that continues beyond the initial training and into everyday use. AI adoption is not simply about getting people trained before a system goes live. It's about helping them become comfortable enough to use it as part of their work."
+ ],
+ "carousel_style": "statement"
+}

@@ -53,7 +53,7 @@ def story_schema(n, styles):
         "storylines": {"type": "array", "minItems": n, "maxItems": n, "items": story_item(styles)}}}
 
 
-def _context(brand, posts, trends, live, ride, searches, knowledge, style):
+def _context(brand, posts, trends, live, ride, searches, knowledge, style, opts=None):
     from . import compose as C
     tl = "\n".join(f"{t['id']}: {t['title']} [{t['source']}] {t.get('text', '')[:90]}" for t in trends[:8]) or "none found"
     lv = "; ".join(f"{t['title']} [{t['source']}]" for t in (live or [])[:8])
@@ -65,17 +65,19 @@ def _context(brand, posts, trends, live, ride, searches, knowledge, style):
             + (f"The user wants to build on this live trend; connect to it honestly in at least two storylines: {ride}\n" if ride else "")
             + (f"\n{knowledge}\n" if knowledge else "")
             + (f"\n{style}\n" if style else "")
+            + (f"\n{C.who_line(opts)}\n" if C.who_line(opts) else "")
             + f"\nAlready posted recently (do not repeat): {'; '.join(B.past_topics(posts))}\n"
-            + f"Openers in our voice, for tone only: {' | '.join(B.sample_hooks(posts))}\n\n{C.HUMAN}")
+            + (C.examples_block(brand, 2, 600) or f"Openers in our voice, for tone only: {' | '.join(B.sample_hooks(posts))}\n") + f"\n{C.HUMAN}")
 
 
-def storylines(idea, brand, posts, trends, llm, n=3, live=None, ride=None, searches=None, knowledge="", style="", avoid=None, progress=None, styles=None):
+def storylines(idea, brand, posts, trends, llm, n=3, live=None, ride=None, searches=None, knowledge="", style="", avoid=None, progress=None, styles=None,
+               opts=None):
     """n storylines that tell the same idea in clearly different ways (different format, different opening scene)."""
     from . import compose as C
     styles = styles or list(C.STYLES)
     sysm = f"You are the senior content strategist for {brand['name']}: {brand['about']}\nVoice rules:\n{B.voice_block(brand)}\nReply with JSON only."
     av = ("\nThese storylines were already offered; make new ones that differ from all of them: " + " | ".join(avoid)) if avoid else ""
-    user = (f"Raw idea from the user: {idea}\n\n{_context(brand, posts, trends, live, ride, searches, knowledge, style)}\n\n"
+    user = (f"Raw idea from the user: {idea}\n\n{_context(brand, posts, trends, live, ride, searches, knowledge, style, opts)}\n\n"
             f"Write {n} storylines for this idea. Each must use a DIFFERENT style from: {', '.join(styles)} "
             "(myth = myth vs reality, before_after, mistakes = 3 mistakes, pov, hot_take, how_to = 3 steps, story = mini story), "
             "and a different opening scene, so the user gets a real choice.\n"
