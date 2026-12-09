@@ -75,11 +75,11 @@ class Ollama:
             msg = e.read().decode("utf-8", "replace")[:300]
             err = LLMError(f"Ollama said {e.code}: {msg}")
             err.oom = bool(OOM.search(msg))
-            raise err
+            raise err from e
         except (urllib.error.URLError, OSError) as e:
             err = LLMError(f"Cannot reach Ollama at {self.url} ({e}). Install it from ollama.com and keep it running.")
             err.oom = False
-            raise err
+            raise err from e
 
     def reachable(self):
         try:

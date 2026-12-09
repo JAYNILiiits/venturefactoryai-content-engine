@@ -405,6 +405,10 @@ class Tests(unittest.TestCase):
             self.assertEqual(im.size, (1080, 1080))
             reds = sum(1 for x in range(0, 1080, 40) for y in range(0, 1080, 40) if (lambda p: p[0] > p[1] + 15)(im.getpixel((x, y))))
             self.assertGreater(reds, 60, style)                                         # the (red) photo is on the slide
+        from cengine import themes as TH
+        for t in TH.all_themes():                                                       # every brand draws a cover preview
+            png = carousel.preview(t)
+            self.assertTrue(png.startswith(b"\x89PNG"), t["id"])
 
     def test_readers_and_human_lint(self):
         from cengine import sources as SRC
@@ -413,7 +417,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(t, "T")
         self.assertEqual(x, "About us\nBig idea\nFirst paragraph here.")
         self.assertEqual(SRC.clean("V E N T U R E FAC TO RY"), "VENTURE FAC TO RY")
-        import io, zipfile
+        import io
+        import zipfile
         b = io.BytesIO()
         with zipfile.ZipFile(b, "w") as z:
             z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>Hello from a Word file with enough words to read properly here.</w:t></w:r></w:p></w:body></w:document>")
@@ -453,7 +458,6 @@ class Tests(unittest.TestCase):
         return argparse.Namespace(**dict(dict(profile=None, model=None, yes=True), **kw))
 
     def test_prepare_model_falls_back_on_oom_and_records_pulls(self):
-        import profiles as P
         from cengine import llm as LL2
         LL2.STATE = Path(self.tmp) / "st3"
         Mock.models[:] = ["qwen3:4b"]
@@ -496,7 +500,9 @@ class Tests(unittest.TestCase):
         R.main([str(d), "--dry-run"])  # dry run always works
 
     def test_dashboard_token_select_pull_remove(self):
-        import threading, urllib.request, urllib.error
+        import threading
+        import urllib.request
+        import urllib.error
         import dashboard as D
         from cengine import llm as LL3
         LL3.STATE = Path(self.tmp) / "st4"

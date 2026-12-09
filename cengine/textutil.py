@@ -1,8 +1,6 @@
 import re
 
-STOP = set("""a an the and or of to in on for with is are was were be been it its this that these those at by from as we you
-your our they their how what why when which who not no can may more most than then into about over also just have has had
-will would could should there here get got one two new""".split())
+STOP = set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "with", "is", "are", "was", "were", "be", "been", "it", "its", "this", "that", "these", "those", "at", "by", "from", "as", "we", "you", "your", "our", "they", "their", "how", "what", "why", "when", "which", "who", "not", "no", "can", "may", "more", "most", "than", "then", "into", "about", "over", "also", "just", "have", "has", "had", "will", "would", "could", "should", "there", "here", "get", "got", "one", "two", "new"])
 
 
 def tokens(s):

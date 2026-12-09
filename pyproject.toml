@@ -1,0 +1,23 @@
+[project]
+name = "venturefactoryai-content-engine"
+dynamic = ["version"]
+description = "Local, brand-aware content engine: storylines, posts, carousels and video with Ollama."
+requires-python = ">=3.9"
+readme = "README.md"
+
+[project.optional-dependencies]
+media = ["pillow", "numpy"]
+docs = ["pypdf"]
+dev = ["pytest", "ruff"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py39"
+extend-exclude = ["out", "state"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM"]
+ignore = ["E501", "E731", "E741", "UP006", "UP035", "SIM102", "SIM105", "SIM108", "B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

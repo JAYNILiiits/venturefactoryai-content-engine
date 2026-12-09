@@ -98,7 +98,7 @@ def current_model():
 def rule_suggestions(pkg):
     """Checks that need no model: pacing, hook length, missing call to action, post length."""
     out = []
-    for asp, v in pkg.get("videos", {}).items():
+    for v in pkg.get("videos", {}).values():
         sh = v["script"]["shots"]
         if sh and len(sh[0]["on_screen_text"].split()) > 4:
             out.append({"label": "Tighter opening title", "change": "Cut the first scene's on-screen title to 3 or 4 strong words.", "target": "video"})
@@ -587,9 +587,15 @@ def boards():
     out = []
     for d in sorted(OUT.glob("*-board"), key=lambda p: p.name, reverse=True)[:20]:
         try:
-            out.append({"name": d.name, "idea": json.loads((d / "state.json").read_text("utf-8"))["idea"][:90]})
-        except (OSError, ValueError, KeyError):
-            pass
+            st = json.loads((d / "state.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not st.get("idea"):
+            continue
+        stem = d.name[: -len("-board")]
+        made = sorted({m.group(1) for r in OUT.glob(stem + "-s*") if (m := re.match(re.escape(stem) + r"-s(\d+)", r.name))})
+        tid = (st.get("options") or {}).get("theme") or TH.DEFAULT
+        out.append({"name": d.name, "idea": st["idea"][:220], "brand": TH.get(tid).get("name", ""), "made": len(made)})
     return out
 
 
@@ -637,6 +643,9 @@ def save_storyboard(body):
     return 200, {"ok": True, "issues": issues, "jobs": jobs}
 
 
+PREVIEWS = {}
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -657,15 +666,41 @@ class H(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").split(":")[0]
         return host in ("127.0.0.1", "localhost")  # blocks DNS-rebinding
 
+    def _preview(self, tid, style):
+        """A real cover slide for a brand, drawn by the carousel renderer and cached until the brand changes."""
+        import hashlib
+        import carousel as CR
+        if not TH.get(tid, _depth=1):
+            return self._send(404, {"error": "no such brand"})
+        t = TH.get(tid)
+        logo = Path(t["logo_path"]) if t.get("logo_path") else None
+        key = hashlib.sha1((json.dumps(t, sort_keys=True, default=str) + style + str(logo.stat().st_mtime if logo and logo.exists() else "")).encode()).hexdigest()
+        if key not in PREVIEWS:
+            try:
+                PREVIEWS[key] = CR.preview(t, style)
+            except Exception as e:  # noqa: BLE001
+                return self._send(500, {"error": "Could not draw the preview: " + str(e)[:120]})
+        b = PREVIEWS[key]
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "private, max-age=600")
+        self.end_headers()
+        try:
+            self.wfile.write(b)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def _media(self, path):
         from urllib.parse import parse_qs, urlparse
         if parse_qs(urlparse(self.path).query).get("t", [""])[0] != TOKEN:
             return self._send(403, {"error": "bad token"})
         parts = [x for x in path.split("/") if x]
         f = None
+        if len(parts) == 3 and parts[1] == "preview":
+            return self._preview(Path(parts[2]).stem, parse_qs(urlparse(self.path).query).get("style", [""])[0])
         if len(parts) == 3 and parts[1] == "theme":
-            t = TH.get(Path(parts[2]).stem, _depth=1)
-            t = TH.get(Path(parts[2]).stem) if t else None
+            t = TH.get(Path(parts[2]).stem) if TH.get(Path(parts[2]).stem, _depth=1) else None
             f = Path(t["logo_path"]) if t and t.get("logo_path") else None
         elif len(parts) == 3:
             f = OUT / Path(parts[1]).name / Path(parts[2]).name
@@ -1031,6 +1066,15 @@ class H(BaseHTTPRequestHandler):
             except SRC.SourceError as e:
                 return self._send(400, {"error": str(e)})
             return self._send(200, {"docs": docs})
+        if path == "/api/themes/preview":
+            import carousel as CR
+            try:
+                t = TH.clean_theme(body)
+                t["custom"] = "logo" in t
+                png = CR.preview(TH._resolve(t), body.get("style") or "")
+            except ValueError as e:
+                return self._send(200, {"error": str(e)})
+            return self._send(200, {"png": "data:image/png;base64," + base64.b64encode(png).decode()})
         if path in ("/api/themes/save", "/api/themes/delete", "/api/themes/logo"):
             try:
                 if path.endswith("save"):

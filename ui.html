@@ -37,7 +37,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink)}
 .drop{border:1.5px dashed var(--line);border-radius:12px;padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;transition:background .15s}.drop.over{background:rgba(255,246,78,.18);border-color:var(--ylw)}.drop .hint{color:var(--mut);font-size:13px}
 .docs{display:flex;flex-direction:column;gap:6px;margin-top:8px}.doc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--card);font-size:13.5px}.doc b{font-weight:600}.doc .m{color:var(--mut);font-size:12px}.doc .x{margin-left:auto;display:flex;gap:6px;align-items:center}
 .tagk{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:1px 7px;border-radius:4px;background:var(--soft);color:var(--mut)}.tagk.y{background:var(--yel);color:#1c252c}
-.makes{display:flex;gap:8px;flex-wrap:wrap}.mk{border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer;display:flex;gap:9px;align-items:flex-start;background:var(--card);min-width:170px}.mk input{margin-top:3px}.mk b{display:block;font-size:14px}.mk span{font-size:12px;color:var(--mut)}.mk.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.makes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.mk{border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer;display:flex;gap:9px;align-items:flex-start;background:var(--card);min-width:170px}.mk input{margin-top:3px}.mk b{display:block;font-size:14px}.mk span{font-size:12px;color:var(--mut)}.mk.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 #opts{margin-top:14px;display:grid;gap:12px}.f label{display:block;font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:4px;letter-spacing:.08em;text-transform:uppercase}.f .h{font-size:12.5px;color:var(--mut);margin-top:4px}
 .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .chk{display:flex;gap:7px;align-items:center;font-size:14px;font-weight:500;color:var(--ink);text-transform:none;letter-spacing:0;margin:0}.chk input{width:auto}
@@ -85,22 +85,24 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
 .chkrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--on);padding:9px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}.toast.s{opacity:1}
 .style{display:grid;grid-template-columns:1fr;gap:12px}.style ul{margin:4px 0 0;padding-left:18px;font-size:13.5px;color:var(--body)}.style .samp{grid-column:1/-1;background:var(--soft);border-radius:10px;padding:12px 14px;font-size:14px}
-.lib{display:flex;flex-direction:column;gap:8px}.libi{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--card);cursor:pointer}.libi:hover{border-color:var(--ink)}.libi .d{font-size:12px;color:var(--mut);min-width:110px}
+.lib{display:flex;flex-direction:column;gap:8px}.libi .i{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.libi .m{font-size:12px;color:var(--mut);white-space:nowrap}.libi{display:flex;gap:12px;align-items:center;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--card);cursor:pointer}.libi:hover{border-color:var(--ink)}.libi .d{font-size:12px;color:var(--mut);min-width:110px}
 .seg{display:inline-flex;background:var(--soft);border-radius:8px;padding:2px}.seg button{border:0;background:transparent;padding:3px 9px;border-radius:6px;cursor:pointer;color:var(--mut);font-size:12px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
 .empty{color:var(--mut);font-size:14px;padding:6px 0}
-.sw{width:22px;height:22px;border-radius:6px;flex:none;border:1px solid var(--line);display:inline-block}
+.sw{width:40px;height:40px;border-radius:9px;flex:none;border:1px solid var(--line);display:inline-block}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:6px}
-.bcard{display:flex;flex-direction:column;gap:8px}.bcard.on .mini{outline:3px solid var(--ink);outline-offset:2px}
-.bcard .nm{font-weight:650;font-size:14px}.bcard .tg{font-size:12px;color:var(--mut);line-height:1.35}
-.mini{aspect-ratio:4/5;border-radius:10px;padding:14px 14px 12px;position:relative;overflow:hidden;font-weight:640;font-size:15px;line-height:1.25;border:1px solid rgba(0,0,0,.08);cursor:pointer;display:flex;flex-direction:column}
-.mini .mlogo{align-self:flex-end;font-size:10.5px;font-weight:750;letter-spacing:.02em;max-width:60%;text-align:right}.mini .mlogo img{height:20px;display:block}
-.mini .mtext{margin-top:22%}.mini .mdash{margin-top:auto;display:flex;gap:3px}.mini .mdash i{width:11px;height:3px;border-radius:2px;opacity:.35;background:currentColor}.mini .mdash i:first-child{opacity:1}
-.mini .mot{position:absolute;right:10px;bottom:30px;width:44%;height:28%;opacity:.75}
-.bedit{display:grid;grid-template-columns:1fr 260px;gap:22px;align-items:start}.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.cols .f input[type=color]{width:100%;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.bcard{display:flex;flex-direction:column;gap:10px}
+.bcard .nm{font-weight:650;font-size:14px;display:flex;gap:6px;align-items:center}.bcard .tg{font-size:12px;color:var(--mut);line-height:1.35;min-height:2.7em}
+.bcard .acts{margin-top:auto;gap:6px}.bcard .prev{width:100%;aspect-ratio:4/5;border-radius:10px;border:1px solid var(--line);display:block;cursor:pointer;background:var(--soft);object-fit:cover;transition:transform .15s}
+.bcard .prev:hover{transform:translateY(-2px)}.bcard.on .prev{outline:3px solid var(--ink);outline-offset:3px}.inuse{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--ink);color:var(--bg)}
+#beprev img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}#beprev .ph{aspect-ratio:4/5;border-radius:10px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:13px;text-align:center;padding:20px}
+.bedit{display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start}.bedit>div:last-child{position:sticky;top:84px}.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.cols .f input[type=color]{width:100%;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .dpanel{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px;background:var(--soft)}
 .dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.dgrid .f label{margin-bottom:3px}.dgrid select{padding:6px 8px;font-size:13px}
 .drow{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}.phot{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--mut)}
-@media(max-width:1000px){.bedit,.dgrid,.cols{grid-template-columns:1fr 1fr}.stories{grid-template-columns:1fr}.grid2,.rgrid{grid-template-columns:1fr}.player{position:static}.three,.two,.sugs,.style{grid-template-columns:1fr}main{padding:16px 12px 60px}nav.views{display:none}}
+@media(max-width:1000px){.bedit,.dgrid,.cols{grid-template-columns:1fr 1fr}.stories{grid-template-columns:1fr}.grid2,.rgrid{grid-template-columns:1fr}.player{position:static}.three,.two,.sugs,.style{grid-template-columns:1fr}main{padding:16px 12px 60px}
+ .topin{flex-wrap:wrap;gap:10px;padding:10px 14px}.brand span{display:none}.right{margin-left:auto}.pill{white-space:nowrap}
+ nav.views{order:3;width:100%;margin:0;overflow-x:auto;scrollbar-width:none}nav.views button{flex:none}
+ .makes{grid-template-columns:1fr}.bgrid{grid-template-columns:1fr 1fr;gap:12px}}
 </style></head>
 <body>
 <header class="top"><div class="topin">
@@ -123,8 +125,8 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
    <div class="row" id="linkrow" hidden style="margin-top:8px"><input type="url" id="linkin" placeholder="https://..." style="flex:1"><button class="ghost" id="linkgo">Read link</button></div>
    <div id="noterow" hidden style="margin-top:8px"><textarea id="notein" style="min-height:80px" placeholder="Paste text: a LinkedIn post you liked, meeting notes, facts to use..."></textarea><div class="row" style="margin-top:6px"><button class="ghost" id="notego">Add note</button></div></div>
    <div class="docs" id="adocs"></div></div>
-  <div class="blk"><span class="lab">Brand, audience and goal</span>
-   <div class="three"><div class="f"><label>Brand</label><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="sw" id="bsw"></span><select id="brand"></select></div><div class="h"><button class="linkbtn" id="mbrands">See and make brands</button></div></div>
+  <div class="blk">
+   <div class="three"><div class="f"><label>Brand</label><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="sw" id="bsw"></span><select id="brand"></select></div><div class="h"><button class="linkbtn" id="mbrands">Manage brands</button></div></div>
     <div class="f"><label>For whom</label><select id="aud"><option value="">The brand's usual audience</option></select><input type="text" id="audt" placeholder="Who exactly? e.g. plant heads in cement" hidden style="margin-top:6px"></div>
     <div class="f"><label>Goal</label><select id="pur"><option value="">Let it choose</option></select><input type="text" id="purt" placeholder="What should it do?" hidden style="margin-top:6px"></div></div></div>
   <div class="blk"><span class="lab">Make</span><div class="makes" id="makes">
@@ -187,10 +189,10 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
    <div class="f" style="margin-top:10px"><label>Real posts to learn from (separate posts with a line of ---)</label><textarea id="be_samples" style="min-height:120px" placeholder="Paste two or three posts this brand actually published."></textarea></div>
    <div class="f" style="margin-top:10px"><label>Hashtags</label><input type="text" id="be_tags" placeholder="#AIAdoption #Operations"></div>
    <div class="cols" id="be_cols" style="margin-top:12px"></div>
-   <div class="three" style="margin-top:10px"><div class="f"><label>Pattern</label><select id="be_motif"></select></div><div class="f"><label>Carousel look</label><select id="be_style"></select></div><div class="f"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="be_dark"> Dark background</label></div></div>
-   <div class="row" style="margin-top:12px"><div class="f"><label>Logo (PNG with a transparent background works best)</label><input type="file" id="be_logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"></div></div>
+   <div class="three" style="margin-top:10px"><div class="f"><label>Pattern</label><select id="be_motif"></select></div><div class="f"><label>Carousel look</label><select id="be_style"></select></div><div class="f"><label>Background</label><label class="chk" style="height:42px"><input type="checkbox" id="be_dark"> Dark (white text)</label></div></div>
+   <div class="f" style="margin-top:12px"><label>Logo</label><div class="row" style="gap:10px"><button class="ghost" id="be_logob" type="button">Choose logo</button><span id="be_logon" class="h" style="margin:0">PNG with a transparent background works best. Without a logo, the name is drawn as a wordmark.</span></div><input type="file" id="be_logo" hidden accept="image/png,image/jpeg,image/webp,image/svg+xml"></div>
    <div class="row" style="margin-top:16px"><button class="primary" id="besave">Save brand</button><button class="ghost" id="becancel">Cancel</button><span class="sp"></span><button class="ghost" id="bedel" hidden>Delete</button><span id="bemsg" style="font-size:13px;color:var(--mut)"></span></div>
-  </div><div><div class="lab" style="margin-bottom:8px">Preview</div><div id="beprev"></div></div></div></div>
+  </div><div><div class="lab" style="margin-bottom:8px">Cover preview</div><div id="beprev"></div><div class="h" style="margin-top:8px">Drawn by the same engine that makes your carousels. The logo appears after you save.</div></div></div></div>
 </section>
 
 <!-- company brain -->
@@ -449,7 +451,7 @@ $("#lref").onclick=loadLive;$("#geo").onchange=loadLive;$("#idea").addEventListe
 $("#ksave").onclick=async()=>{const b={};if($("#k_yt").value.trim())b.YOUTUBE_API_KEY=$("#k_yt").value.trim();if($("#k_igt").value.trim())b.IG_ACCESS_TOKEN=$("#k_igt").value.trim();if($("#k_igu").value.trim())b.IG_USER_ID=$("#k_igu").value.trim();
  const r=await api("/api/keys",b);$("#kmsg").textContent=r.saved?"Saved: "+(r.saved.join(", ")||"none"):(r.error||"");$("#k_yt").value=$("#k_igt").value=$("#k_igu").value="";loadLive()};
 /* library */
-async function loadLib(){const r=await api("/api/boards");$("#lib").innerHTML=(r.boards||[]).map(b=>{const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(b.name);return`<div class="libi" data-b="${esc(b.name)}"><span class="d">${m?`${m[3]}/${m[2]} ${m[4]}:${m[5]}`:""}</span><span>${esc(b.idea)}</span></div>`}).join("")||'<div class="empty">Nothing yet. Write an idea on the Create page.</div>'}
+async function loadLib(){const r=await api("/api/boards");$("#lib").innerHTML=(r.boards||[]).map(b=>{const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(b.name);return`<div class="libi" data-b="${esc(b.name)}"><span class="d">${m?`${m[3]}/${m[2]} ${m[4]}:${m[5]}`:""}</span><span class="i" title="${esc(b.idea)}">${esc(b.idea)}</span><span class="m">${esc(b.brand||"")}${b.made?` · ${b.made} made`:" · storylines only"}</span></div>`}).join("")||'<div class="empty">Nothing yet. Write an idea on the Create page.</div>'}
 $("#lib").onclick=e=>{const el=e.target.closest("[data-b]");if(el)loadBoard(el.dataset.b)};
 /* company brain */
 async function loadBrain(){const r=await api("/api/sources?scope=brain");if(r.error)return;$("#bdocs").innerHTML=(r.docs||[]).map(d=>docRow(d,"brain")).join("")||'<div class="empty" style="margin-top:8px">No documents yet. Add your field guides, catalogues or decks.</div>';
@@ -467,14 +469,7 @@ $("#bsite").onclick=async()=>{if(await addSrc("brain",{kind:"link",url:"https://
 $("#learn").onclick=()=>start("/api/brain/learn",{},"learn");
 /* brands */
 let THEMES=[],META={};
-const hex2=h=>{const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]},lum=h=>{const[r,g,b]=hex2(h);return .299*r+.587*g+.114*b};
-function wm(t){if(t.has_logo)return`<img alt="" src="/media/theme/${encodeURIComponent(t.id)}.png?t=${T}&x=${t._x||1}">`;const w=t.wordmark||{text:t.name};const a=t.colors.accent;
- return esc(w.text||t.name)+(w.suffix?(w.box?`<span style="background:${a};color:${t.colors.ink};padding:0 2px;margin-left:2px">${esc(w.suffix)}</span>`:`<span style="color:${a}">${esc(w.suffix)}</span>`):"")}
-function miniSlide(t,txt){const c=t.colors,dark=!!t.dark,ink=dark?"#fff":c.ink,pale=lum(c.accent)>170,hi=(!dark&&pale)?`background:${c.accent};color:${c.ink};padding:0 2px`:`color:${c.accent}`;
- const parts=(txt||"We tend to think of AI as *a tool we can choose to use.*").split("*");
- return`<div class="mini" style="background:linear-gradient(180deg,${c.bg},${c.bg2||c.bg});color:${ink}"><div class="mlogo" style="color:${ink}">${wm(t)}</div><div class="mtext">${parts.map((x,k)=>k%2?`<span style="${hi}">${esc(x)}</span>`:esc(x)).join("")}</div>
-  <svg class="mot" viewBox="0 0 100 60"><circle cx="78" cy="30" r="9" fill="none" stroke="${c.accent}" stroke-width="1.2" opacity=".8"/><circle cx="78" cy="30" r="17" fill="none" stroke="${c.accent}" stroke-width=".9" opacity=".5"/><circle cx="78" cy="30" r="3" fill="${c.accent}"/><line x1="5" y1="30" x2="66" y2="30" stroke="${c.accent}" stroke-dasharray="1.5 3" opacity=".7"/></svg>
-  <div class="mdash" style="color:${pale&&!dark?c.ink:c.accent}">${"<i></i>".repeat(6)}</div></div>`}
+const prevURL=(t,style)=>`/media/preview/${encodeURIComponent(t.id)}.png?t=${T}&v=${t._x||0}${style?"&style="+style:""}`;
 async function loadThemes(){const r=await api("/api/themes");if(r.error)return;THEMES=r.themes;META=r;const cv=ls("vf-theme-id")||"venturefactory";
  $("#brand").innerHTML=THEMES.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}${t.custom?" (yours)":""}</option>`).join("");$("#brand").value=THEMES.some(t=>t.id===cv)?cv:"venturefactory";
  $("#aud").innerHTML='<option value="">The brand\'s usual audience</option>'+Object.entries(r.audiences).map(([k,v])=>`<option value="${k}">${esc(v[0].toUpperCase()+v.slice(1))}</option>`).join("")+'<option value="custom">Someone else (write it)</option>';
@@ -485,9 +480,10 @@ function swatch(){const t=THEMES.find(x=>x.id===$("#brand").value);if(t)$("#bsw"
 $("#brand").onchange=()=>{ls("vf-theme-id",$("#brand").value);swatch()};
 for(const id of["aud","pur"]){$("#"+id).addEventListener("change",()=>{ls("vf-"+id,$("#"+id).value);$("#"+id+"t").hidden=$("#"+id).value!=="custom";if(!$("#"+id+"t").hidden)$("#"+id+"t").focus()});$("#"+id+"t").addEventListener("input",()=>ls("vf-"+id+"t",$("#"+id+"t").value))}
 $("#mbrands").onclick=()=>show("brands");
-function drawBrands(){const cv=$("#brand").value;$("#bgrid").innerHTML=THEMES.map(t=>`<div class="bcard ${t.id===cv?"on":""}" data-tid="${esc(t.id)}">${miniSlide(t)}<div><div class="nm">${esc(t.name)}${t.custom?' <span class="tagk">yours</span>':""}</div><div class="tg">${esc(t.tagline||"")}</div></div>
-  <div class="row" style="gap:6px"><button class="ghost sm" data-use="${esc(t.id)}">${t.id===cv?"In use":"Use"}</button><button class="ghost sm" data-edit="${esc(t.id)}">${t.custom?"Edit":"Copy and edit"}</button></div></div>`).join("")}
-$("#bgrid").onclick=e=>{const t=e.target,u=t.dataset.use||(t.closest(".mini")&&t.closest(".bcard").dataset.tid);if(u){$("#brand").value=u;ls("vf-theme-id",u);swatch();drawBrands();toast("Brand set for new pieces")}else if(t.dataset.edit)editBrand(THEMES.find(x=>x.id===t.dataset.edit))};
+function drawBrands(){const cv=$("#brand").value;$("#bgrid").innerHTML=THEMES.map(t=>`<div class="bcard ${t.id===cv?"on":""}" data-tid="${esc(t.id)}"><img class="prev" loading="lazy" alt="${esc(t.name)} cover" src="${prevURL(t)}">
+  <div><div class="nm">${esc(t.name)}${t.custom?'<span class="tagk">yours</span>':""}</div><div class="tg">${esc(t.tagline||"")}</div></div>
+  <div class="row acts">${t.id===cv?'<span class="inuse">In use</span>':`<button class="ghost sm" data-use="${esc(t.id)}">Use</button>`}<button class="ghost sm" data-edit="${esc(t.id)}">${t.custom?"Edit":"Copy and edit"}</button></div></div>`).join("")}
+$("#bgrid").onclick=e=>{const t=e.target,u=t.dataset.use||(t.classList.contains("prev")&&t.closest(".bcard").dataset.tid);if(u){$("#brand").value=u;ls("vf-theme-id",u);swatch();drawBrands();toast("Brand set for new pieces")}else if(t.dataset.edit)editBrand(THEMES.find(x=>x.id===t.dataset.edit))};
 const COLS=[["bg","Background"],["bg2","Background 2"],["ink","Text"],["body","Body text"],["mute","Quiet text"],["accent","Accent"],["accent2","Accent 2"],["card","Cards"]];
 let EDIT=null;
 function editBrand(t){const nw=!t;t=t||{name:"",colors:{bg:"#F4F4F2",bg2:"#E9EAE6",ink:"#1C252C",body:"#3A454E",mute:"#7A858E",accent:"#2D6CDF",accent2:"#1C252C",card:"#FFFFFF"},motif:"network",carousel_style:"statement",dark:false,samples:[],voice:[],phrases:[],hashtags:[]};
@@ -496,14 +492,17 @@ function editBrand(t){const nw=!t;t=t||{name:"",colors:{bg:"#F4F4F2",bg2:"#E9EAE
  $("#be_voice").value=(t.voice||[]).join("\n");$("#be_phrases").value=(t.phrases||[]).join("\n");$("#be_samples").value=(t.samples||[]).join("\n---\n");$("#be_tags").value=(t.hashtags||[]).join(" ");
  $("#be_cols").innerHTML=COLS.map(([k,l])=>`<div class="f"><label>${l}</label><input type="color" data-col="${k}" value="${(t.colors[k]||t.colors.bg).slice(0,7)}"></div>`).join("");
  $("#be_motif").innerHTML=(META.motifs||[]).map(m=>`<option ${m===t.motif?"selected":""}>${m}</option>`).join("");
- $("#be_style").innerHTML=Object.entries(META.styles||{}).map(([k,v])=>`<option value="${k}" ${k===t.carousel_style?"selected":""}>${k[0].toUpperCase()+k.slice(1)}: ${esc(v.split("(")[0])}</option>`).join("");
- $("#be_dark").checked=!!t.dark;$("#bedel").hidden=!t.custom;$("#be_logo").value="";$("#bemsg").textContent="";prevBrand();$("#beditor").scrollIntoView({behavior:"smooth"})}
+ $("#be_style").innerHTML=Object.entries(META.styles||{}).map(([k,v])=>`<option value="${k}" ${k===t.carousel_style?"selected":""}>${{statement:"Statement",showcase:"Numbered",guide:"Field guide"}[k]||k}</option>`).join("");
+ $("#be_dark").checked=!!t.dark;$("#bedel").hidden=!t.custom;$("#be_logo").value="";$("#be_logon").textContent=t.has_logo?"Has a logo. Choose another to replace it.":"PNG with a transparent background works best. Without a logo, the name is drawn as a wordmark.";$("#bemsg").textContent="";prevBrand();$("#beditor").scrollIntoView({behavior:"smooth"})}
 function brandBody(){const cols={};$$("#be_cols [data-col]").forEach(x=>cols[x.dataset.col]=x.value.toUpperCase());
  return{id:EDIT&&EDIT.id,name:$("#be_name").value.trim(),domain:$("#be_domain").value.trim(),tagline:$("#be_tagline").value.trim(),audience:$("#be_audience").value.trim(),about:$("#be_about").value.trim(),
   voice:$("#be_voice").value,phrases:$("#be_phrases").value,samples:$("#be_samples").value,hashtags:$("#be_tags").value,colors:cols,motif:$("#be_motif").value,carousel_style:$("#be_style").value,dark:$("#be_dark").checked,
   wordmark:(()=>{const n=$("#be_name").value.trim(),src=EDIT&&EDIT.src;return src&&src.wordmark&&src.name&&n.toLowerCase().startsWith(src.name.split(/[ .(]/)[0].toLowerCase())?src.wordmark:{text:n}})()}}
-function prevBrand(){const b=brandBody();b.has_logo=!!(EDIT&&EDIT.src&&EDIT.src.custom&&EDIT.src.has_logo);b.id=EDIT&&EDIT.id||"";$("#beprev").innerHTML=miniSlide(b,"Most of what a business *knows* never makes it into a document.")}
+let PT=null,PN=0;
+function prevBrand(){clearTimeout(PT);PT=setTimeout(async()=>{const n=++PN,b=brandBody();if(!b.name){$("#beprev").innerHTML='<div class="ph">Give the brand a name to see its cover.</div>';return}
+ const r=await api("/api/themes/preview",b);if(n!==PN)return;$("#beprev").innerHTML=r.error?`<div class="ph">${esc(r.error)}</div>`:`<img alt="Cover preview" src="${r.png}">`},350)}
 $("#beditor").addEventListener("input",prevBrand);$("#beditor").addEventListener("change",prevBrand);
+$("#be_logob").onclick=()=>$("#be_logo").click();$("#be_logo").onchange=()=>{const f=$("#be_logo").files[0];if(f)$("#be_logon").textContent=f.name+" (saved with the brand)"};
 $("#newbrand").onclick=()=>editBrand(null);$("#becancel").onclick=()=>{$("#beditor").hidden=true};
 $("#besave").onclick=async()=>{const b=brandBody();$("#bemsg").textContent="Saving...";let r=await api("/api/themes/save",b);if(r.error){$("#bemsg").textContent=r.error;return}
  const f=$("#be_logo").files[0];if(f){const data=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(f)});const r2=await api("/api/themes/logo",{id:r.theme.id,data});if(r2.error){$("#bemsg").textContent="Saved, but the logo: "+r2.error}else r=r2}

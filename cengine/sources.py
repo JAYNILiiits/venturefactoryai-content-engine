@@ -216,7 +216,7 @@ def read_link(url):
     except SourceError:
         raise
     except Exception as e:  # noqa: BLE001
-        raise SourceError(f"Could not open the link ({str(e)[:90]}). Check it opens in your browser, or paste the text as a note.")
+        raise SourceError(f"Could not open the link ({str(e)[:90]}). Check it opens in your browser, or paste the text as a note.") from e
     if "pdf" in ctype or final.lower().endswith(".pdf"):
         title, text = _pdf(data)
         text = clean(text)
@@ -365,7 +365,7 @@ def retrieve(query, attach_ids=None, k=6, max_chars=4200):
         return []
     rows = []
     for scope, d in docs:
-        for i, c in enumerate(chunks(Store(scope).text(d["id"]))):
+        for c in chunks(Store(scope).text(d["id"])):
             rows.append({"doc": d["title"], "id": d["id"], "scope": scope, "illustrative": d.get("illustrative"), "text": c, "tok": tokens(c)})
     if not rows:
         return []
@@ -469,7 +469,7 @@ def learn_style(llm, brand, posts, progress=None):
             "do: concrete habits worth copying (e.g. an everyday comparison after a technical term). avoid: what they never do. "
             "sample_lines: 2 to 4 new lines in their voice about a neutral topic (not copied).\n"
             f"Measured habits: {json.dumps(stats)}\nLinkedIn openers: {hooks}\n\nExcerpts:\n{sample}")
-    out = llm.json(f"You are an editor who studies a company's house style. Reply with JSON only.", user, STYLE_SCHEMA, max_tokens=900, progress=progress)
+    out = llm.json("You are an editor who studies a company's house style. Reply with JSON only.", user, STYLE_SCHEMA, max_tokens=900, progress=progress)
     out = {"learned": out, "stats": stats, "docs": [d["title"] for _, d in docs], "at": time.strftime("%Y-%m-%d %H:%M")}
     STATE.mkdir(parents=True, exist_ok=True)
     style_path().write_text(json.dumps(out, indent=1, ensure_ascii=False), "utf-8")

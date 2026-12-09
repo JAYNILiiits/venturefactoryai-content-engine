@@ -2,7 +2,6 @@
 Every profile uses an Apache-2.0 model, so the ladder is safe for company use. (Qwen2.5 3B is left out on purpose:
 Ollama lists it under the non-commercial 'Qwen license'.)
 Run `python profiles.py` to see what suits this computer."""
-import os
 import platform
 import subprocess
 import sys

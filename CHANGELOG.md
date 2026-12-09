@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1
+- Brand cards and the brand editor now show the real cover slide, drawn by the carousel engine itself, and the editor preview updates as you change colours, pattern or look.
+- Long brand names shrink to fit the slide, and brand subtitles line up under the name.
+- Numbered slides measure their text first so it never runs into the logo or footer. Text on photos is easier to read.
+- Library rows show the brand and how many storylines were produced, with clean truncation.
+- Mobile: the menu stays visible, brand cards show two per row, and the make options stack.
+- Cleaner Create form and brand editor (logo button, shorter labels, sticky preview).
+- README rewritten: quick start, dashboard guide, brands, writing checks, CLI, video, models, research sources, project layout, development and privacy.
+- Code: lint clean under ruff (settings in pyproject.toml); exceptions keep their cause; closed-page errors are ignored quietly.
+
 ## 1.2.0
 - Brands: 12 built-in brands for the collective (VentureFactory.AI light and dark, GETAI Foundation, TrainUs.ai, BeyondZ.ai, EmployAgents.ai, X247.ai, Themelios Technologies, Limner Consulting, Dealership Intelligence, InternalAuditors.ai, FullyAutomate.ai). Each sets the colours, pattern, logo or wordmark, carousel look, voice, audience, hashtags and real posts to learn from. Make your own on the Brands page, or copy one and change it.
 - For whom and goal: pick the audience (leaders, managers, employees, an industry, investors, community, clients, or write your own) and the goal (insight, explain, service, case story, announcement, event, hiring, or your own). Storylines, posts and carousels are written for them.

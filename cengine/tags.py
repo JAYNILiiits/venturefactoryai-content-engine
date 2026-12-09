@@ -41,7 +41,7 @@ def build_pool(res, idea, brand, angle_text=""):
     for t in brand.get("evergreen_tags", []):
         add(t, 0.4, "evergreen topic")
     out = []
-    for k, s in sorted(score.items(), key=lambda x: -x[1]):
+    for k, _s in sorted(score.items(), key=lambda x: -x[1]):
         t, reason = why[k]
         rel = bool(tset(re.sub(r"(?<!^)(?=[A-Z])", " ", t.lstrip("#"))) & want) or reason in ("in the posts you pasted", "evergreen topic")
         out.append({"tag": t, "why": reason, "rel": rel})

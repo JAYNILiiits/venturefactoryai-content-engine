@@ -128,7 +128,7 @@ class Deck:
             cx = x + (width - lw) / 2 if align == "center" else x
             if marker:
                 xx = cx
-                for k, (w, h, ww) in enumerate(ln):
+                for k, (_w, h, ww) in enumerate(ln):
                     if h:
                         nxt = k + 1 < len(ln) and ln[k + 1][1]
                         d.rectangle([xx - f.size * 0.06, y + f.size * 0.6, xx + ww + (sp if nxt else 0) + f.size * 0.06, y + f.size * 1.06], fill=marker)
@@ -307,12 +307,18 @@ class Deck:
         """Text logo for themes without a logo file: name in ink, suffix in the accent colour (or in an accent box)."""
         wm = self.t.get("wordmark") or {"text": self.t.get("name", "")}
         ink = (255, 255, 255) if on_dark else self.c["ink"]
-        f = self.font("serif" if wm.get("serif") else "bold", max(10, int(h)))
         text, suf = wm.get("text", ""), wm.get("suffix", "")
-        tw = d.textlength(text, font=f)
-        pad = f.size * 0.16 if (wm.get("box") and suf) else 0
-        sw = d.textlength(suf, font=f) + 2 * pad if suf else 0
-        total = tw + sw + (4 if pad else 0)
+        room = self.W - 2 * self.M
+        size = max(10, int(h))
+        while True:                                       # long names shrink until they fit the slide
+            f = self.font("serif" if wm.get("serif") else "bold", size)
+            tw = d.textlength(text, font=f)
+            pad = f.size * 0.16 if (wm.get("box") and suf) else 0
+            sw = d.textlength(suf, font=f) + 2 * pad if suf else 0
+            total = tw + sw + (4 if pad else 0)
+            if total <= room or size <= 10:
+                break
+            size = max(10, int(size * room / total) - 1)
         x = x - total if anchor == "right" else (x - total / 2 if anchor == "center" else x)
         d.text((x, y), text, font=f, fill=ink)
         if suf:
@@ -324,7 +330,14 @@ class Deck:
                 d.text((sx, y), suf, font=f, fill=self.c["accent"])
         if wm.get("sub"):
             fs = self.font("reg", max(8, int(h * 0.3)))
-            self.spaced(d, (x + total / 2, y + f.size * 1.3), wm["sub"], fs, (190, 198, 206) if on_dark else self.c["mute"], 0.3, center=True)
+            col = (190, 198, 206) if on_dark else self.c["mute"]
+            sy = y + f.size * 1.3
+            if anchor == "right":
+                self.spaced(d, (x + total, sy), wm["sub"], fs, col, 0.3, right=True)
+            elif anchor == "center":
+                self.spaced(d, (x + total / 2, sy), wm["sub"], fs, col, 0.3, center=True)
+            else:
+                self.spaced(d, (x, sy), wm["sub"], fs, col, 0.3)
         return total
 
     def brand_mark(self, im, pos, on_dark, h=None):
@@ -622,6 +635,25 @@ class Deck:
             im.save(out_dir / f"slide-{i:02d}.png", optimize=True)
             ims.append(im)
         return ims
+
+
+PREVIEW_LINE = "Most of what a business knows *never makes it into a document.*"
+
+
+def preview(theme, style=None, line=None, width=432):
+    """A cover slide for one brand, as PNG bytes. Used for the brand cards in the dashboard."""
+    import io
+    style = style if style in ("statement", "showcase", "guide") else theme.get("carousel_style", "statement")
+    car = {"title": theme.get("name", ""), "slides": [
+        {"kind": "cover", "label": "Field guide" if style == "guide" else "", "headline": line or PREVIEW_LINE,
+         "body": "A short line under the headline." if style != "statement" else "", "points": []}]}
+    deck = Deck(car, theme, design_for(dict(car, design={"style": style}), theme), Path("."))
+    draw = {"statement": deck.statement, "showcase": deck.showcase, "guide": deck.guide}[style]
+    im = draw(dict(car["slides"][0]), 1).convert("RGB")
+    im = im.resize((width, int(im.height * width / im.width)), deck.Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 
 def render(run_dir, size=None, theme_id=None):

@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 
 from . import brand as B, compose, lint
-from .textutil import slug
 
 ROOT = Path(__file__).resolve().parent.parent
 

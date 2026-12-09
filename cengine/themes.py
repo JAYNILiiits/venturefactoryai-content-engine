@@ -161,8 +161,8 @@ def save_logo(tid, data):
         try:
             import cairosvg
             data = cairosvg.svg2png(bytestring=data, output_width=1200)
-        except Exception:  # noqa: BLE001
-            raise ValueError("SVG logos need the cairosvg package. Upload a PNG instead.")
+        except Exception as e:  # noqa: BLE001
+            raise ValueError("SVG logos need the cairosvg package. Upload a PNG instead.") from e
     from PIL import Image
     im = Image.open(io.BytesIO(data)).convert("RGBA")
     bbox = im.getchannel("A").getbbox()

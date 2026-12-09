@@ -1,7 +1,6 @@
 import json
 
 from . import brand as B
-from .textutil import jaccard, tset
 
 ANGLE_SCHEMA = {"title": "angles", "type": "object", "required": ["angles"], "properties": {"angles": {
     "type": "array", "minItems": 4, "maxItems": 6, "items": {"type": "object",

@@ -4,7 +4,6 @@ import re
 
 from . import brand as B
 from . import tags
-from .textutil import slug, words
 
 CLIP_SECONDS = (4, 6, 8)
 LENGTHS = {"micro": (12, 18, "3"), "short": (24, 36, "4 to 6"), "standard": (46, 60, "7 to 9"), "long": (70, 90, "10 to 12"), "xl": (100, 130, "14 to 16")}
@@ -290,9 +289,7 @@ def split_design(comment, design, theme_ids, llm=None):
     if hit(r"(top|header)[^.]{0,40}(logo|venture ?factory|brand|name|label)|(logo|venture ?factory|brand|name|label)[^.]{0,40}\b(top|header)\b"):
         if neg or "already" in low or "down" in low or "bottom" in low:
             patch["label"] = False
-            if re.search(r"\b(there|already)\b[^.]{0,30}\b(down|bottom)\b|\b(down|bottom)\b", low):
-                patch["logo"] = "bottom-right"
-            elif design.get("logo") in (None, "auto", "top-right"):
+            if re.search(r"\b(there|already)\b[^.]{0,30}\b(down|bottom)\b|\b(down|bottom)\b", low) or design.get("logo") in (None, "auto", "top-right"):
                 patch["logo"] = "bottom-right"
         else:
             patch["logo"] = "top-right"

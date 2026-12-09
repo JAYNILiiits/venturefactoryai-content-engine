@@ -148,7 +148,6 @@ class Painter:
     # ---------- sprites
     def _blob(self, rgb, r, a):
         Image = self.Image
-        im = Image.new("RGBA", (r * 2, r * 2), rgb + (0,))
         y, x = np.ogrid[-r:r, -r:r]
         d = np.sqrt(x * x + y * y) / r
         alpha = (np.clip(1 - d, 0, 1) ** 2 * a).astype("uint8")
@@ -315,7 +314,7 @@ class Painter:
         if beat == "turn":
             e = eob((p - 0.12) / 0.5)
             self.put(base, self.halo, W / 2, hy, scale=0.5 + e * 0.9, alpha=clamp(e))
-            for k, dx in enumerate((-1.6, -0.8, 0.8, 1.6)):
+            for dx in (-1.6, -0.8, 0.8, 1.6):
                 x = W / 2 + dx * cw * lerp(1.0, 1.15, e) * 0.78
                 y = hy + (abs(dx) * 5) * e
                 self.put(base, cards["plain"], x, y, scale=lerp(0.9, 0.7, e), rot=dx * 4 * e, alpha=lerp(1.0, 0.55, e))
@@ -420,7 +419,7 @@ class Painter:
                 self.Draw.Draw(tmp).text((tmp.width / 2, tmp.height / 2), w, font=f, fill=(ON_ACC if hi else ink) + (255,), anchor="mm")
                 sc = lerp(0.55, 1.0, clamp(e)) if e < 1 else 1.0 + max(0, 0.05 * math.sin(clamp(e - 1, 0, 1) * 3))
                 tmp = tmp.resize((max(1, int(tmp.width * sc)), max(1, int(tmp.height * sc))), self.Image.BILINEAR)
-                tmp.putalpha(tmp.getchannel("A").point(lambda v: int(v * clamp(e * 1.8) * out)))
+                tmp.putalpha(tmp.getchannel("A").point(lambda v, e=e, out=out: int(v * clamp(e * 1.8) * out)))
                 ov.alpha_composite(tmp, (max(0, int(x + wd / 2 - tmp.width / 2)), max(0, int(cy + size * 0.4 - tmp.height / 2 + (1 - clamp(e)) * size * 0.35))))
         base.paste(ov, (0, 0), ov)
 
